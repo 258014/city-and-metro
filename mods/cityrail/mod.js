@@ -5,9 +5,13 @@
 (function (CM, window, document) {
   if (!CM || CM.CityRailMod) return;
 
-  var VERSION = '0.1.0';
-  var APP_URL = 'mods/cityrail/app/index.html';
-  var active = false, btn = null, overlay = null, frame = null, statusEl = null, closeBtn = null;
+  var VERSION = '0.2.0';
+  var APP_VIEWS = {
+    app: { src: 'mods/cityrail/app/index.html', title: 'CityRail 调度实验室', frameTitle: 'CityRail 调度实验室', phase: 'P2 · 只读接入宿主状态 + 运行图适配' },
+    ats: { src: 'mods/cityrail/app/ats/index.html', title: 'ATS-P01 站场调度预览', frameTitle: 'ATS-P01 站场调度预览', phase: 'P2 · ATS-P01 独立预览（演示数据，未接引擎）' }
+  };
+  var active = false, activeView = 'app', btn = null, overlay = null, frame = null, statusEl = null, closeBtn = null;
+  var tabBtns = [], phaseEl = null, titleEl = null;
   var lastSig = '', state = null, frameReady = false, dockHidden = null;
   var subscribers = [], timers = [];
 
@@ -25,6 +29,19 @@
     var stations = Object.keys(net.stations || {}).map(function (id) { return net.stations[id]; });
     var real = stations.filter(function (s) { return s && !s.v; });
     var routes = c.routes || [];
+    function routeSummary(r) {
+      var stIds = r.stIds || [];
+      return {
+        id: r.id, label: r.label || '', lineId: r.lineId || '',
+        stIds: stIds.slice(),
+        stationNames: stIds.map(function (sid) { return (net.stations[sid] && net.stations[sid].name) || sid; }),
+        legSec: Array.isArray(r.legSec) ? r.legSec.slice(0, 96) : [],
+        stopDist: Array.isArray(r.stopDist) ? r.stopDist.slice(0, 97) : [],
+        runSec: Number(r.runSec) || 0, cycleSec: Number(r.cycleSec) || 0,
+        dwell: Number(r.dwell) || 0, cars: Number(r.cars) || 0, cap: Number(r.cap) || 0,
+        skipped: Number(r.skipped) || 0, kmh: Number(r.kmh) || 0, loop: !!r.loop
+      };
+    }
     var lines = Object.keys(net.lines || {}).map(function (id) {
       var line = net.lines[id] || {}, lr = routes.filter(function (r) { return r && r.lineId === id; });
       var primary = lr.slice().sort(function (a, b) { return (b.stIds ? b.stIds.length : 0) - (a.stIds ? a.stIds.length : 0); })[0];
@@ -34,14 +51,12 @@
         stationIds: stIds,
         stationNames: stIds.map(function (sid) { return (net.stations[sid] && net.stations[sid].name) || sid; }),
         routeCount: lr.length,
-        routes: lr.slice(0, 12).map(function (r) {
-          return { label: r.label || '', stops: r.stIds ? r.stIds.length : 0, runSec: r.runSec || 0, cycleSec: r.cycleSec || 0, cars: r.cars || 0 };
-        })
+        routes: lr.slice(0, 24).map(routeSummary)
       };
     });
     var city = g.mapId ? (typeof CM.mapDisplayName === 'function' ? CM.mapDisplayName(g.mapId) : g.mapId) : '';
     return {
-      schema: 1, source: 'city-and-metro', modVersion: VERSION,
+      schema: 2, source: 'city-and-metro', modVersion: VERSION,
       city: city, mapId: g.mapId || '', tutorial: !!g.tutorial,
       clock: { y: clock.y, m: clock.m, d: clock.d, minute: clock.minute, text: fmtClock(clock) },
       speed: Number(g.speed) || 0, paused: !(Number(g.speed) > 0),
@@ -64,6 +79,7 @@
   }
 
   function postState() {
+    if (activeView !== 'app') return;
     if (!frame || !frameReady || !frame.contentWindow) return;
     try { frame.contentWindow.postMessage({ source: 'cityrail-host', type: 'host-state', version: 1, state: state }, '*'); } catch (e) {}
   }
@@ -112,24 +128,58 @@
       '<div class="crm-back" data-crm-close="1"></div>' +
       '<section class="crm-shell">' +
         '<header class="crm-bar">' +
-          '<div class="crm-brand"><span class="crm-badge" aria-hidden="true">CR</span><div class="crm-title"><b>CityRail 调度实验室</b><small>社区修改版 · 仅非商业 · 数据桥接 PoC</small></div></div>' +
+          '<div class="crm-brand"><span class="crm-badge" aria-hidden="true">CR</span><div class="crm-title"><b>CityRail 调度实验室</b><small>社区修改版 · 仅非商业 · 只读数据桥</small></div></div>' +
+          '<div class="crm-tabs" role="tablist" aria-label="实验室视图">' +
+            '<button type="button" class="crm-tab on" role="tab" aria-selected="true" data-view="app">CityRail 应用</button>' +
+            '<button type="button" class="crm-tab" role="tab" aria-selected="false" data-view="ats">ATS-P01 预览</button>' +
+          '</div>' +
           '<div class="crm-status" id="crmStatus" role="status" aria-live="polite">未连接宿主</div>' +
           '<button type="button" class="crm-close" id="crmClose" aria-label="关闭并返回城市（Esc）"><span aria-hidden="true">✕</span> 返回城市</button>' +
         '</header>' +
         '<div class="crm-body"><iframe id="crmFrame" title="CityRail 调度实验室" loading="lazy"></iframe></div>' +
-        '<footer class="crm-foot"><span>只读桥接：《城市与地铁》当前城市线网 / 时钟 → 面板；不改宿主引擎与存档。</span><span class="crm-dot" aria-hidden="true"></span><span id="crmPhase">P1 · 界面共存 + 只读数据桥</span></footer>' +
+        '<footer class="crm-foot"><span>只读桥接：《城市与地铁》当前城市线网 / 时钟 → 面板；不改宿主引擎与存档。</span><span class="crm-dot" aria-hidden="true"></span><span id="crmPhase">P2 · 只读接入宿主状态 + 运行图适配</span></footer>' +
       '</section>';
     document.body.appendChild(overlay);
     statusEl = overlay.querySelector('#crmStatus');
     closeBtn = overlay.querySelector('#crmClose');
     frame = overlay.querySelector('#crmFrame');
+    phaseEl = overlay.querySelector('#crmPhase');
+    titleEl = overlay.querySelector('.crm-title b');
+    tabBtns = Array.prototype.slice.call(overlay.querySelectorAll('.crm-tab'));
+    tabBtns.forEach(function (b) {
+      b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
+    });
     closeBtn.addEventListener('click', closePanel);
     overlay.querySelector('.crm-back').addEventListener('click', closePanel);
     frame.addEventListener('load', function () {
       frameReady = true;
       bindFrameKeys();
-      postState();
+      if (activeView === 'app') postState();
     });
+  }
+
+  function setView(view, force) {
+    if (!APP_VIEWS[view]) return;
+    var changed = view !== activeView;
+    activeView = view;
+    var cfg = APP_VIEWS[view];
+    tabBtns.forEach(function (b) {
+      var on = b.getAttribute('data-view') === view;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (phaseEl) phaseEl.textContent = cfg.phase;
+    if (titleEl) {
+      var host = state || readHostState();
+      titleEl.textContent = cfg.title + (host && host.city ? ' · ' + host.city : '');
+    }
+    if (!frame) return;
+    frame.setAttribute('title', cfg.frameTitle);
+    overlay.setAttribute('aria-label', cfg.title);
+    if (changed || force || frame.getAttribute('src') !== cfg.src) {
+      frameReady = false;
+      frame.setAttribute('src', cfg.src);
+    } else if (view === 'app' && frameReady) postState();
   }
 
   // Esc 焦点在 iframe 内时也要能关闭面板（同源，直接监听子文档捕获阶段）
@@ -160,10 +210,16 @@
     overlay.removeAttribute('aria-hidden');
     document.body.classList.add('cityrail-mod-open');
     refresh(true);
-    var title = overlay.querySelector('.crm-title b');
-    if (title) title.textContent = 'CityRail 调度实验室 · ' + (host.city || '当前城市');
-    if (!frame.getAttribute('src')) frame.setAttribute('src', APP_URL);
-    else if (frameReady) postState();
+    if (!frame.getAttribute('src') || !frameReady) setView(activeView, !frame.getAttribute('src'));
+    else {
+      tabBtns.forEach(function (b) {
+        var on = b.getAttribute('data-view') === activeView;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (titleEl) titleEl.textContent = APP_VIEWS[activeView].title + ' · ' + (host.city || '当前城市');
+      if (activeView === 'app') postState();
+    }
     window.addEventListener('keydown', onKey, true);
     bindFrameKeys();
     try { frame.focus(); } catch (e) {}
@@ -216,6 +272,8 @@
     open: openPanel,
     close: closePanel,
     toggle: function () { if (active) closePanel(); else openPanel(); },
+    activeView: function () { return activeView; },
+    setView: function (view) { setView(view); },
     refresh: function () { return refresh(true); },
     getHostState: function () { return readHostState(); },
     subscribe: function (fn) {

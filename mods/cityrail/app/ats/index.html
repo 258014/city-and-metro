@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>地铁 · ATS-P01 独立预览</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar" id="topbar" data-testid="topbar" role="banner">
+      <div class="brand" aria-label="广佛示意 GF1">
+        <span class="line-bullet" aria-hidden="true">GF1</span>
+        <span class="brand-text">
+          <strong>广佛示意</strong>
+          <small>A站—B站—C站</small>
+        </span>
+      </div>
+      <div class="clock-box" aria-label="演示时钟">
+        <span class="clock-date" id="clockDate">12-19</span>
+        <time class="clock-time" id="clockTime" datetime="2026-12-19T08:00:00">08:00:00</time>
+      </div>
+      <button id="btnPlay" class="tbtn" type="button" aria-label="播放演示" title="播放 / 暂停演示" data-testid="play">
+        <span id="playIcon" aria-hidden="true"></span>
+      </button>
+      <button id="btnStep" class="tbtn tbtn-step" type="button" aria-label="步进 10 秒" title="手动步进 10 秒" data-testid="step">+10s</button>
+      <label class="scene-pick">
+        <span class="sr-only">演示场景</span>
+        <select id="sceneSelect" aria-label="演示场景" data-testid="scene"></select>
+      </label>
+      <button id="btnReset" class="tbtn" type="button" aria-label="重置当前场景" title="重置当前场景" data-testid="reset">
+        <span id="resetIcon" aria-hidden="true"></span>
+      </button>
+      <div class="preview-badge" role="note" data-testid="badge">交互预览 · 示意数据 · 未接引擎</div>
+    </header>
+
+    <div class="workspace" id="workspace" data-view="overview">
+      <nav class="rail" id="rail" data-testid="rail" aria-label="调度工具">
+        <button type="button" class="rail-btn" data-tool="overview" data-testid="tool-overview" aria-label="总览：返回线路总览" title="线路总览">
+          <span class="rail-ico" aria-hidden="true"></span><span>总览</span>
+        </button>
+        <button type="button" class="rail-btn" data-tool="station" data-testid="tool-station" aria-label="站场：放大到 B 站站场" title="B 站站场放大">
+          <span class="rail-ico" aria-hidden="true"></span><span>站场</span>
+        </button>
+        <button type="button" class="rail-btn" data-tool="locate" data-testid="tool-locate" aria-label="定位当前选择" title="定位当前选择">
+          <span class="rail-ico" aria-hidden="true"></span><span>定位</span>
+        </button>
+        <button type="button" class="rail-btn" data-tool="legend" data-testid="tool-legend" aria-label="打开图例与口径" aria-pressed="false" title="图例与口径">
+          <span class="rail-ico" aria-hidden="true"></span><span>图例</span>
+        </button>
+      </nav>
+
+      <main class="stage-col" id="stageCol" data-testid="stageCol">
+        <section class="stage" id="stage" data-testid="stage" data-view="overview" aria-label="线路总览与 B 站站场示意">
+          <div class="stage-scene" id="stageScene">
+            <svg id="sceneSvg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+              <defs>
+                <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+                  <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#16262E" stroke-width="1"/>
+                </pattern>
+                <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="10" stroke="#C4493B" stroke-width="4" opacity="0.68"/>
+                </pattern>
+                <pattern id="hatchAmber" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="9" stroke="#C98A1E" stroke-width="3" opacity="0.7"/>
+                </pattern>
+              </defs>
+
+              <g id="overviewLayer">
+                <rect width="1000" height="600" fill="#F2F0EA"/>
+                <g id="cityBlocks" fill="#E7E3D8">
+                  <path d="M38 70 L210 48 L270 116 L160 172 L44 154 Z"/>
+                  <path d="M230 42 L470 24 L520 80 L430 132 L282 112 Z" fill="#ECE8DD"/>
+                  <path d="M540 50 L740 30 L790 96 L700 150 L566 128 Z"/>
+                  <path d="M50 214 L232 204 L276 252 L196 286 L70 274 Z" fill="#E4E0D5"/>
+                  <path d="M560 190 L756 176 L802 238 L706 284 L584 266 Z" fill="#EAE6DB"/>
+                  <path d="M42 404 L212 398 L266 448 L178 520 L66 498 Z"/>
+                  <path d="M262 440 L442 422 L486 474 L398 540 L306 522 Z" fill="#ECE8DD"/>
+                  <path d="M540 430 L744 408 L808 462 L716 540 L576 512 Z" fill="#E4E0D5"/>
+                  <path d="M820 150 L936 132 L968 190 L892 236 L830 218 Z" fill="#EAE6DB"/>
+                  <path d="M838 384 L940 372 L976 430 L898 474 L844 454 Z"/>
+                </g>
+                <ellipse cx="638" cy="112" rx="70" ry="38" fill="#D8E3D3" opacity="0.85"/>
+                <ellipse cx="108" cy="360" rx="58" ry="30" fill="#D8E3D3" opacity="0.75"/>
+                <path d="M930 -10 C 900 140 970 250 900 380 C 860 480 920 540 950 610" fill="none" stroke="#C3DAE2" stroke-width="38" opacity="0.78"/>
+                <g fill="none" stroke="#FFFFFF" stroke-linecap="round">
+                  <path d="M0 182 C 180 160 360 210 530 176 S 780 156 1000 170" stroke-width="11"/>
+                  <path d="M0 350 C 160 332 300 372 500 342 S 760 318 1000 338" stroke-width="11"/>
+                  <path d="M250 0 C 270 150 240 300 298 400 S 330 520 320 600" stroke-width="9"/>
+                  <path d="M696 0 C 668 150 712 300 678 420 S 700 520 724 600" stroke-width="9"/>
+                </g>
+                <g id="overviewArrows" fill="#0B7F78"></g>
+                <g id="overviewRailStatic" fill="none" stroke-linecap="round">
+                  <path d="M150 326 Q325 246 500 292 Q675 236 850 326" stroke="#FFFFFF" stroke-width="9.5"/>
+                  <path d="M150 334 Q325 254 500 300 Q675 244 850 334" stroke="#FFFFFF" stroke-width="9"/>
+                  <path d="M150 326 Q325 246 500 292 Q675 236 850 326" stroke="#0B7F78" stroke-width="4.4"/>
+                  <path d="M150 334 Q325 254 500 300 Q675 244 850 334" stroke="#0B7F78" stroke-width="3.8" opacity="0.72"/>
+                  <g stroke="#1B2A30" stroke-width="2.4" fill="#FFFFFF">
+                    <circle cx="150" cy="330" r="7.5"/>
+                    <circle cx="850" cy="330" r="7.5"/>
+                    <circle cx="500" cy="296" r="11"/>
+                  </g>
+                  <circle cx="500" cy="296" r="4.2" fill="#0B7F78" stroke="none"/>
+                </g>
+                <g id="overviewDynamic"></g>
+              </g>
+
+              <g id="stationLayer" style="display:none">
+                <rect width="1000" height="600" fill="#0B161C"/>
+                <rect width="1000" height="600" fill="url(#grid)" opacity="0.86"/>
+                <g id="stationRails" fill="none" stroke-linecap="round">
+                  <path d="M60 90 H940" stroke="#C8D5D5" stroke-width="5"/>
+                  <path d="M60 474 H940" stroke="#C8D5D5" stroke-width="5"/>
+                  <path d="M250 282 H750" stroke="#C8D5D5" stroke-width="4.6"/>
+                  <path d="M160 90 L250 282 M160 474 L250 282 M750 282 L840 90 M750 282 L840 474" stroke="#C8D5D5" stroke-width="3.8" opacity="0.84"/>
+                </g>
+                <g id="stationPlatforms">
+                  <rect x="300" y="173" width="380" height="24" rx="5" fill="#15272F" stroke="#8FA4A6" stroke-width="1.4" stroke-dasharray="5 4"/>
+                  <rect x="300" y="365" width="380" height="24" rx="5" fill="#15272F" stroke="#8FA4A6" stroke-width="1.4" stroke-dasharray="5 4"/>
+                </g>
+                <g id="stationTurnouts" fill="#0B161C" stroke="#9FB5B6" stroke-width="1.5">
+                  <circle cx="160" cy="90" r="5"/>
+                  <circle cx="160" cy="474" r="5"/>
+                  <circle cx="840" cy="90" r="5"/>
+                  <circle cx="840" cy="474" r="5"/>
+                  <circle cx="250" cy="282" r="5"/>
+                  <circle cx="750" cy="282" r="5"/>
+                </g>
+                <g id="stationSignals" fill="#0B161C" stroke="#7D8A8E" stroke-width="1.6" stroke-dasharray="2.5 2.5">
+                  <g transform="translate(122 70)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                  <g transform="translate(878 70)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                  <g transform="translate(226 304)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                  <g transform="translate(774 304)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                  <g transform="translate(122 494)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                  <g transform="translate(878 494)"><path d="M0 -12 L11 0 L0 12 L-11 0 Z"/></g>
+                </g>
+                <g id="stationDynamic"></g>
+              </g>
+            </svg>
+            <div class="stage-overlay" id="stageOverlay"></div>
+          </div>
+          <div class="stage-head" id="stageHead"></div>
+          <div class="stage-foot" id="stageFoot"></div>
+          <div class="legend-panel" id="legendPanel" hidden role="dialog" aria-modal="false" aria-label="图例与口径"></div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="eventbar" id="eventBar" data-testid="eventbar" aria-label="最近事件">
+          <div class="event-list" id="eventList" data-testid="eventList"></div>
+          <button class="event-toggle" id="eventToggle" type="button" aria-label="展开最近三条事件" aria-expanded="false" data-testid="eventToggle"></button>
+        </section>
+      </main>
+
+      <aside class="inspector" id="inspector" data-testid="inspector" data-open="true" aria-label="检查器">
+        <div class="insp-open-ui" id="inspOpenUI">
+          <div class="insp-header" id="inspHeader"></div>
+          <div class="insp-body" id="inspBody"></div>
+          <div class="insp-actions" id="inspActions"></div>
+        </div>
+        <button class="insp-dock" id="inspDock" type="button" aria-label="展开检查器" aria-expanded="false" data-testid="inspDock">
+          <span class="dock-ico" aria-hidden="true"></span>
+          <span class="dock-text">检查器</span>
+        </button>
+      </aside>
+    </div>
+  </div>
+  <script src="preview.js"></script>
+</body>
+</html>
