@@ -1,5 +1,9 @@
 # 城市与地铁
 
+> **社区修改版（非官方）· CityRail 调度实验室**
+> 本仓库是 [VinsonFung/city-and-metro](https://github.com/VinsonFung/city-and-metro) 的社区改版，由 258014 维护，仅限非商业学习研究。新增的 `mods/cityrail/` 把 CityRail 的调度面板以只读桥接方式挂进宿主，宿主引擎与存档格式未改。
+> 原作者：VinsonFung · 原版游戏：<https://city-and-metro.pages.dev> · 原始仓库：<https://github.com/VinsonFung/city-and-metro>。本改版非官方版本，不代表原作者立场。改动与许可见 [CITYRAIL_MOD.md](./CITYRAIL_MOD.md)。
+
 **简体中文** · [繁體中文](./README.zh-TW.md) · [English](./README.en.md)
 
 **在真实城市里，画出你自己的地铁。**

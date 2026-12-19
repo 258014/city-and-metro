@@ -1,0 +1,209 @@
+/* CityRail 调度实验室 · 社区修改版桥接层样式（全部以 cityrail-/crm- 前缀隔离） */
+
+/* 右下角坞入口：沿用宿主 .sat-dock 胶囊语言，只换主色 */
+.br-dock .sat-dock.cityrail-dock .sd-face {
+  background: linear-gradient(135deg, #4a8cc6, #2b649c);
+}
+.br-dock .sat-dock.cityrail-dock .sd-v {
+  color: #2f6fa8;
+}
+html[data-theme="dark"] .br-dock .sat-dock.cityrail-dock .sd-v {
+  color: #8fc1ee;
+}
+
+/* 全屏浮层 */
+.crm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.crm-overlay.hidden {
+  display: none;
+}
+.crm-back {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 26, 44, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.crm-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1480px, 100%);
+  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 18px;
+  background: #eaf1f7;
+  color: #16334f;
+  box-shadow: 0 24px 80px rgba(8, 30, 56, 0.36), 0 2px 0 rgba(255, 255, 255, 0.7) inset;
+}
+.crm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid #d7e3ee;
+  flex: 0 0 auto;
+}
+.crm-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.crm-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  font: 800 13px/1 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: linear-gradient(135deg, #4a8cc6, #2b649c);
+  box-shadow: 0 2px 6px rgba(47, 111, 168, 0.35);
+}
+.crm-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.crm-title b {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crm-title small {
+  font-size: 10.5px;
+  color: #5d7d99;
+  white-space: nowrap;
+}
+.crm-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #edf4fa;
+  border: 1px solid #d3e2ee;
+  color: #274b6d;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.crm-close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #cfdfec;
+  background: #fff;
+  color: #1c3d5c;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+.crm-close:hover {
+  background: #f0f7fd;
+  border-color: #a9c9e3;
+}
+.crm-close:active {
+  transform: scale(0.97);
+}
+.crm-close:focus-visible {
+  outline: 2px solid #2f6fa8;
+  outline-offset: 2px;
+}
+.crm-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #fff;
+}
+.crm-body iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+}
+.crm-foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid #d7e3ee;
+  color: #5d7d99;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crm-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #9db9d2;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+  .crm-overlay {
+    padding: 0;
+  }
+  .crm-shell {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    border: 0;
+  }
+  .crm-bar {
+    padding: 6px 8px;
+    gap: 8px;
+  }
+  .crm-title small,
+  .crm-foot {
+    display: none;
+  }
+  .crm-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .crm-title b {
+    font-size: 12.5px;
+  }
+  .crm-status {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+  .crm-close {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+}

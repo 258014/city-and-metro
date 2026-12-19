@@ -347,7 +347,7 @@
     "img/logo-white.png": "724837db1b171ef6450e212de15c1040812985f69be1356032aee4bab70bbec1",
     "img/menu-bg-dark.webp": "5b6f6a7ee44cbc19eef2656405bb37185cf256303c712614f807feadbf3f2ec2",
     "img/menu-bg-light.webp": "eb6816102104ca2af81c3396529d7d21f3b08025ad85e49207025b191c0ba8be",
-    "index.html": "4c9f5a1427cc497a18324a059fa5bf6248116495eca3c8f623c1a19ad8f985bb",
+    "index.html": "090edf9758a31ab5151a461495a497874ee076494784df4862a1b862c9ad5091",
     "js/accessibility.js": "c650e9c32c81a28b0e46cf8a756b22f84a1b69e55952170038251f4e412a37e0",
     "js/actors3d.js": "5edc2e7c9e0910022650e5f5b7310fd597fe897269a7343c375c245d46f79f78",
     "js/agents.js": "25431966a74be538c8d787562cecc7958441c7eea856e87649fabf27903916ac",
@@ -496,6 +496,14 @@
     "licenses/Rust-Apache-2.0.txt": "6ae81521bc822f09f9a06a1cf24fd119ca23a5413e314f154703a69e834b3821",
     "licenses/Rust-MIT.txt": "d9f99f0aaa35a1f95927a6549252d8945a9825940bc075d3b2d2a9305fd63763",
     "licenses/Rust-stdlib-third-party.txt": "ee533c79b006f428351c04607c4ab1f47467435094db790ca3b04038399ae956",
-    "licenses/Simple-Icons-CC0-1.0.txt": "9046848b63a5c92bff14e4accca80bd987e0623b74adf9226ce5198d312b79d5"
+    "licenses/Simple-Icons-CC0-1.0.txt": "9046848b63a5c92bff14e4accca80bd987e0623b74adf9226ce5198d312b79d5",
+    "mods/cityrail/app/assets/annualPoster-D6iNFRfH.js": "4bc7e537940087928e4ef769a44ed95bc55c4781d3c8a62f3dee1028210e37c8",
+    "mods/cityrail/app/assets/index-Djvgesht.js": "b57855cf222854a2f52e76d80081c0516e5d7afc009ee63095b4bc1a9637a98a",
+    "mods/cityrail/app/assets/index-WY55WP5Z.css": "c411f3f64a70dcf9373d8f314f1a5105c3fae42d3fa06c029a390c967df5cabe",
+    "mods/cityrail/app/favicon.svg": "19ecf081b9dcfab8bae494de5dd2359357a1425058bd8a0912783a84be986035",
+    "mods/cityrail/app/index.html": "55aac8c4b541060b2408d84f9c48a1d15f6991ad7e95698797bdbe5fdabddbf9",
+    "mods/cityrail/app/media/station-flow-reference.webp": "42da660b5898ac81d6b7a7d0b15bc6af9fefb4673c69cb232a2ba2f2ff7c5900",
+    "mods/cityrail/mod.css": "ea0e2b07c674858b9c439f4f959eff50bce8fdd231a6b49956dc9be642c1f14d",
+    "mods/cityrail/mod.js": "8814bef68267f08d49a45c9b0870443af5a97f7ddeadc428279bf6d7a5f7a39d"
   }
 }
