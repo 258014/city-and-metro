@@ -35,7 +35,12 @@
   var liveActive = false;      // 「实时列车」子页激活时为 true：提高轮询频率并采集 CM.agents 实时快照
   var POLL_MS = 800;
   var LIVE_POLL_MS = 500;
-  function nextPollDelay() { return (open && activeView === 'board' && liveActive) ? LIVE_POLL_MS : POLL_MS; }
+  var IDLE_POLL_MS = 1500;     // 面板关闭：只做轻量存在性检查，不再每 800ms 重建整份快照
+  var forceFullPoll = false;   // refresh() 在面板关闭时也要求立即全量重读
+  function nextPollDelay() {
+    if (!open) return IDLE_POLL_MS;
+    return (activeView === 'board' && liveActive) ? LIVE_POLL_MS : POLL_MS;
+  }
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -1060,6 +1065,19 @@
   }
 
   function poll() {
+    // App 切到后台（WebView 不可见）时不做采集；回到前台由 visibilitychange 立即补一次
+    if (document.hidden) return;
+    var g = CM.game;
+    var alive = !!(g && g.net && g.clock);
+    if (!alive) {
+      if (state) { state = null; stateSig = ''; broadcast(); }
+      return;
+    }
+    // 面板关闭且已有快照：只保留胶囊入口，不再每 800ms 重建整份快照 / JSON.stringify。
+    // 打开面板（openPanel）或手动 refresh() 时会立即全量重读，所以展示的数据仍是最新。
+    // state.live 非空（刚从实时列车子页关闭）时仍需全量一次以清空 live。
+    if (!open && state && !forceFullPoll && state.live == null && state.mapId === (g.mapId || '')) return;
+    forceFullPoll = false;
     var s = readHostState();
     var sig = s ? JSON.stringify(s) : '';
     if (sig === stateSig) return;
@@ -1075,6 +1093,10 @@
     open = true;
     overlay.hidden = false;
     overlay.classList.add('is-open');
+    // 关闭期间只做轻量检查；打开瞬间强制全量重读并恢复 800ms（实时 500ms）节奏
+    stateSig = '\u0000';
+    poll();
+    schedulePoll(nextPollDelay());
     updateStatus();
     if (frameReady) postStateToFrame();
     var closeBtn = document.getElementById('railopsClose');
@@ -1145,7 +1167,7 @@
       activeView: function () { return activeView; },
       setView: function (id) { setView(id); },
       getHostState: function () { return state; },
-      refresh: function () { stateSig = '\u0000'; fleetCacheKey = ''; trafficCacheKey = ''; poll(); },
+      refresh: function () { stateSig = '\u0000'; fleetCacheKey = ''; trafficCacheKey = ''; forceFullPoll = true; poll(); },
       subscribe: function (fn) {
         if (typeof fn !== 'function') return function () {};
         subscribers.push(fn);
@@ -1163,6 +1185,9 @@
     ensureDom();
     window.addEventListener('message', onMessage);
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && timer) schedulePoll(0);
+    });
     poll();
     schedulePoll(nextPollDelay());
   }
