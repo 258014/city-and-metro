@@ -2906,7 +2906,7 @@
   // ======================== 设置 ========================
   // 设置：单页，只保留常用项；控件就地更新（不整页重绘），主题与界面大小平滑过渡
   UI.settingsExtra = { display: [], data: [] };
-  const SET_TABS = [['display', 'view2d', '画面'], ['audio', 'sound', '声音'], ['game', 'metro', '游戏'], ['keys', 'keyboard', '键位'], ['data', 'save', '存档'], ['about', 'info', '关于']];
+  const SET_TABS = [['display', 'view2d', '画面'], ['audio', 'sound', '声音'], ['game', 'metro', '游戏'], ['brand', 'briefcase', '公司'], ['keys', 'keyboard', '键位'], ['data', 'save', '存档'], ['about', 'info', '关于']];
   UI.prototype.showSettings = function (tab) {
     const self = this, S = CM.Settings;
     const inGame = !!this.g();
@@ -3075,6 +3075,15 @@
           link('mail', '邮箱', 'hello@vinsonblog.cn', 'mailto:hello@vinsonblog.cn'),
           link('youtube', 'YouTube', '@vinson_fung', 'https://youtube.com/@vinson_fung'),
           link('socialX', 'X', '@vinson_fung', 'https://x.com/vinson_fung')];
+      },
+      // 会社 VI（v3.8，宿主直改）：公司名称 / 公司主色；涂装、社徽、车站编号后续
+      brand: function () {
+        const nameInput = h('input', { class: 'set-input', type: 'text', maxlength: 16, value: S.get('company') || '', placeholder: '默认：城市名 + 地铁公司', 'aria-label': '公司名称', oninput: function (e) { S.set('company', e.target.value); } });
+        const color = h('input', { type: 'color', value: S.get('brandColor') || '#2f6fa8', 'aria-label': '公司主色', style: { width: '42px', height: '28px', padding: '0', border: '0', background: 'none' }, oninput: function (e) { S.set('brandColor', e.target.value); } });
+        return [group('会社 VI · 公司形象'),
+          row('briefcase', '公司名称', nameInput, '用于「城市轨道交通公司」、政府合同等文本；留空使用默认「城市名 + 地铁公司」。'),
+          row('sun', '公司主色', h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, color, h('button', { class: 'btn sm', onclick: function () { S.set('brandColor', ''); color.value = '#2f6fa8'; } }, '恢复默认')), '覆盖主题强调色（按钮、徽标、选中态）；浅色/深色主题都生效。'),
+          group('更多 VI'), row('train', '列车涂装 / 社徽 / 车站编号', null, '后续批次继续实现（本轮先完成公司名与主色）。')];
       },
     };
     const body = h('div', { class: 'set-body' });

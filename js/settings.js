@@ -10,6 +10,8 @@
     immersive: false, // 城市中隐藏界面；键位和触屏按钮均可恢复。
     theme: 'auto',        // light | dark | auto（跟随系统）
     uiScale: 1,           // 界面大小
+    company: '',          // 会社 VI：自定义公司名（空 = 城市名 + 地铁公司）
+    brandColor: '',       // 会社 VI：自定义主色（#rrggbb，空 = 主题默认强调色）
     labels: 'all',        // 地图标注：all 全部 | stations 仅车站 | none 关闭
     colorBlind: false,    // 色盲辅助配色及非颜色识别提示，只影响显示
     agents: true,         // 车辆、行人与列车动画
@@ -46,6 +48,8 @@
   if (cur.renderer !== 'webgl') cur.renderer = 'auto';
   cur.renderStats = cur.renderStats === true;
   cur.colorBlind = cur.colorBlind === true;
+  cur.company = typeof cur.company === 'string' ? cur.company.trim().slice(0, 16) : '';
+  cur.brandColor = typeof cur.brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(cur.brandColor) ? cur.brandColor.toLowerCase() : '';
   if (!['auto','standard','high'].includes(cur.gfx)) cur.gfx='auto';
   cur.immersive = cur.immersive === true;
   if (!['km', 'deg'].includes(cur.gridUnit)) cur.gridUnit = 'km';
@@ -88,9 +92,19 @@
     on: function (fn) { subs.push(fn); },
     // 系统“减少动态效果”偏好（不再单独设置）
     reducedMotion: function () { return !!(mqRM && mqRM.matches); },
+    companyName: function (cityName) { const v = String(cur.company || '').trim(); return v || ((cityName || '') + '地铁公司'); },
     resolvedTheme: function () { return cur.theme === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : cur.theme; },
     apply: function (k) {
       const root = document.documentElement;
+      if (!k || k === 'brandColor') {
+        if (cur.brandColor) {
+          const n = parseInt(cur.brandColor.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+          root.style.setProperty('--accent', cur.brandColor);
+          root.style.setProperty('--accent-soft', 'rgba(' + r + ',' + g + ',' + b + ',.12)');
+        } else {
+          root.style.removeProperty('--accent'); root.style.removeProperty('--accent-soft');
+        }
+      }
       if (!k || k === 'detail') root.dataset.detail = cur.detail;
       if (CM.I18n && (!k || k === 'language')) CM.I18n.apply(cur.language);
       if (!k || k === 'theme') { if (CM.setTheme) CM.setTheme(Settings.resolvedTheme()); else root.dataset.theme = Settings.resolvedTheme(); }

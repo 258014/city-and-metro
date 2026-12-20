@@ -406,7 +406,7 @@
     // 公司概况：履约信誉、拨款系数与本年合同收支
     const ys = Corp.yearSums(g), gr = Corp.grade(P.rating), city = CM.DATA.city || '';
     body.appendChild(h('div', { class: 'pp-head' },
-      h('div', { class: 'pp-co' }, h('span', { class: 'badge b-blue' }, ic('briefcase')), h('div', { class: 'grow' }, h('b', null, city + '地铁公司'), h('div', { class: 'tiny muted' }, F.name + ' · 简化模型'))),
+      h('div', { class: 'pp-co' }, h('span', { class: 'badge b-blue' }, ic('briefcase')), h('div', { class: 'grow' }, h('b', null, (CM.Settings && CM.Settings.companyName ? CM.Settings.companyName(city) : city + '地铁公司')), h('div', { class: 'tiny muted' }, F.name + ' · 简化模型'))),
       h('div', { class: 'pp-rate' }, h('div', { class: 'pp-grade g' + gr }, gr),
         h('div', { class: 'grow' }, h('div', { class: 'row between tiny' }, h('span', null, '履约信誉 ' + Math.round(P.rating)), h('span', { class: 'muted' }, '拨款 ×' + Corp.grantFactor(P.rating).toFixed(3))),
           h('div', { class: 'pp-rbar' }, h('i', { style: { width: U.clamp(P.rating, 0, 100) + '%' } }), [40, 60, 80].map(function (x) { return h('s', { style: { left: x + '%' } }); })),
@@ -496,7 +496,7 @@
       if (acts.length) card.appendChild(h('div', { class: 'row', style: { marginTop: '6px', justifyContent: 'flex-end' } }, acts));
       card.appendChild(h('div', { class: 'pp-sign' },
         h('span', null, '甲方：', h('b', null, city + '政府')),
-        h('span', null, '乙方：', h('b', null, city + '地铁公司')),
+        h('span', null, '乙方：', h('b', null, (CM.Settings && CM.Settings.companyName ? CM.Settings.companyName(city) : city + '地铁公司'))),
         c.signed != null ? h('span', null, '签订于 ' + ymText(c.signed)) : null));
       body.appendChild(card);
     }
