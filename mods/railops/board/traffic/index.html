@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · 客流 / 断面（只读）</title>
+<link rel="stylesheet" href="../board.css">
+<link rel="stylesheet" href="traffic.css">
+</head>
+<body>
+<div class="ro-board ro-traffic" data-testid="railops-traffic">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1>客流 / 断面</h1>
+        <p class="ro-sub">RailOps 只读看板 · OD 流向 / 区间断面满载 / 站厅瓶颈 · 数据来自《城市与地铁》仿真模型</p>
+      </div>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <section class="ro-summary" id="tr-summary" data-testid="railops-traffic-summary" aria-live="polite"></section>
+
+  <div class="ro-empty" id="tr-empty" data-testid="railops-traffic-empty">等待宿主状态…</div>
+
+  <main class="tr-main" id="tr-main" hidden>
+    <section class="ro-card tr-section-card">
+      <div class="ro-card-head">
+        <h2>区间断面满载</h2>
+        <span class="ro-card-note" id="tr-section-note"></span>
+      </div>
+      <div class="tr-controls">
+        <label class="ro-field ro-field-wide">
+          <span>线路（主线交路）</span>
+          <select id="tr-line" data-testid="railops-traffic-line"></select>
+        </label>
+        <label class="ro-field">
+          <span>时段</span>
+          <select id="tr-period" data-testid="railops-traffic-period">
+            <option value="0">早高峰</option>
+            <option value="1">平峰</option>
+            <option value="2">晚高峰</option>
+            <option value="3">夜间</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>方向</span>
+          <select id="tr-dir" data-testid="railops-traffic-dir"></select>
+        </label>
+      </div>
+      <div class="ro-chart-wrap tr-chart-wrap" id="tr-chart-wrap">
+        <canvas id="tr-chart" data-testid="railops-traffic-chart" aria-label="区间断面客流 / 满载率图"></canvas>
+        <div class="ro-tip" id="tr-tip" hidden></div>
+      </div>
+      <div class="ro-table-wrap tr-table-wrap">
+        <table class="ro-table tr-table" id="tr-segs-table" data-testid="railops-traffic-segs">
+          <thead><tr>
+            <th>区间</th><th>断面客流（人/时）</th><th>频率</th><th>单列定员（人）</th><th>运能（人/时）</th><th>满载率</th><th>状态</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ro-card tr-od-card">
+      <div class="ro-card-head">
+        <h2>OD 流向榜</h2>
+        <span class="ro-card-note" id="tr-od-note"></span>
+      </div>
+      <div class="ro-table-wrap tr-table-wrap">
+        <table class="ro-table tr-table" id="tr-od-table" data-testid="railops-traffic-od">
+          <thead><tr><th>#</th><th>起点站</th><th>终点站</th><th>日出行需求（人次）</th><th>占比</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ro-card tr-station-card">
+      <div class="ro-card-head">
+        <h2>站厅瓶颈</h2>
+        <span class="ro-card-note" id="tr-station-note"></span>
+      </div>
+      <div class="tr-filters">
+        <label class="ro-field">
+          <span>筛选</span>
+          <select id="tr-st-filter" data-testid="railops-traffic-station-filter">
+            <option value="all">全部车站</option>
+            <option value="over">仅超负荷（≥100%）</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>排序</span>
+          <select id="tr-st-sort" data-testid="railops-traffic-station-sort">
+            <option value="ratio">综合利用率 高→低</option>
+            <option value="total">日客流合计 高→低</option>
+            <option value="peak">高峰客流 高→低</option>
+            <option value="name">站名</option>
+          </select>
+        </label>
+        <button type="button" class="ro-reset" id="tr-st-reset" data-testid="railops-traffic-station-reset">重置筛选</button>
+      </div>
+      <div class="ro-table-wrap tr-table-wrap">
+        <table class="ro-table tr-table" id="tr-st-table" data-testid="railops-traffic-stations">
+          <thead><tr>
+            <th>车站</th><th>线路</th><th>日进站</th><th>日出站</th><th>日换乘</th><th>日合计</th><th>高峰</th>
+            <th>闸机利用率</th><th>换乘利用率</th><th>站台利用率</th><th>综合利用率</th><th>最紧环节</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="tr-rule" data-testid="railops-traffic-rule">
+      <b>客流口径（mod 侧只读整理，不改宿主）</b>：数据直接读取宿主仿真模型 <code>g.model</code>——
+      <b>断面</b>取主线交路各时段各方向的 <code>load</code>（人/时）与频率、单列定员，满载率 = 断面客流 ÷（频率 × 单列定员）；
+      <b>站厅瓶颈</b>取工作日常态日汇总的闸机 / 换乘 / 站台高峰与能力，综合利用率与最紧环节沿用 <code>CM.Model.stRatio / stBottleneck</code>；
+      <b>OD 流向榜</b>由宿主小区级出行需求（含通勤 / 上学 / 购物 / 就医 / 休闲 / 枢纽接驳）按「小区 → 步行范围内最近车站」聚合为站间流向（mod 侧聚合口径，非精确站间 OD）；
+      <b>满载分档</b>：宽松 &lt;60% · 较高 60–85% · 拥挤 85–100% · 超载 ≥100%（mod 侧展示分档）。模型尚未就绪或未进入城市时显示空态；不写回宿主客流、调度或存档。
+    </div>
+  </main>
+
+  <footer class="ro-foot">
+    <span>只读看板：数据来自宿主当前仿真模型（g.model），不修改宿主任何状态。</span>
+    <span class="ro-foot-meta" id="ro-meta"></span>
+  </footer>
+</div>
+<script src="../export-core.js"></script>
+<script src="traffic-core.js"></script>
+<script src="traffic.js"></script>
+</body>
+</html>

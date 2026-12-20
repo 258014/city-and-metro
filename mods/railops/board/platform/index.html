@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · 站台 / 配线（只读）</title>
+<link rel="stylesheet" href="../board.css">
+<link rel="stylesheet" href="platform.css">
+</head>
+<body>
+<div class="ro-board ro-platform" data-testid="railops-platform">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1>站台 / 配线</h1>
+        <p class="ro-sub">RailOps 只读看板 · 数据来自《城市与地铁》站点站台与配线字段（size / pl / pf / lv / xp / capG / capX）</p>
+      </div>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <section class="ro-summary" id="plat-summary" data-testid="railops-platform-summary" aria-live="polite"></section>
+
+  <div class="ro-empty" id="plat-empty" data-testid="railops-platform-empty">等待宿主状态…</div>
+
+  <main class="pl-main" id="plat-main" hidden>
+    <section class="ro-card pl-card">
+      <div class="ro-card-head">
+        <h2>线路编组上限</h2>
+        <span class="ro-card-note">编组上限 = 沿线最小站台可停节数（宿主 route.cars）· 受阻列车 = 编组超过站台长度不能上线</span>
+      </div>
+      <div class="pl-wrap pl-wrap-lines">
+        <table class="pl-table" id="plat-lines-table" data-testid="railops-platform-lines">
+          <thead><tr><th>线路</th><th>站点数</th><th>编组上限（可停节数）</th><th>配属列车</th><th>受阻列车（编组超站台）</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ro-card pl-card" id="plat-stations-card">
+      <div class="ro-card-head">
+        <h2>站点站台与配线</h2>
+        <span class="ro-card-note" id="plat-note"></span>
+      </div>
+      <div class="pl-filters">
+        <label class="ro-field">
+          <span>线路</span>
+          <select id="pl-filter-line" data-testid="railops-platform-filter-line"></select>
+        </label>
+        <label class="ro-field">
+          <span>站台长度</span>
+          <select id="pl-filter-pl" data-testid="railops-platform-filter-pl">
+            <option value="all">全部长度</option>
+            <option value="S">S 档</option>
+            <option value="M">M 档</option>
+            <option value="L">L 档</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>站台形式</span>
+          <select id="pl-filter-pf" data-testid="railops-platform-filter-pf">
+            <option value="all">全部形式</option>
+            <option value="island">岛式</option>
+            <option value="side">侧式</option>
+            <option value="spanish">一岛两侧</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>站厅规模</span>
+          <select id="pl-filter-size" data-testid="railops-platform-filter-size">
+            <option value="all">全部规模</option>
+            <option value="S">小型</option>
+            <option value="M">中型</option>
+            <option value="L">大型</option>
+            <option value="XL">超大型</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>排序</span>
+          <select id="pl-sort" data-testid="railops-platform-sort">
+            <option value="line">按线路 / 站名</option>
+            <option value="name">按站名</option>
+            <option value="carsDesc">可停编组从高到低</option>
+            <option value="capDesc">进出站能力从高到低</option>
+            <option value="sizeDesc">站厅规模从大到小</option>
+          </select>
+        </label>
+        <button type="button" class="ro-reset" id="pl-reset" data-testid="railops-platform-reset">重置筛选</button>
+      </div>
+      <div class="pl-wrap pl-wrap-stations">
+        <table class="pl-table" id="plat-stations-table" data-testid="railops-platform-stations">
+          <thead><tr>
+            <th>站名</th><th>线路</th><th>换乘</th><th>站厅规模</th><th>站台长度 · 可停编组</th><th>站台形式</th>
+            <th>站台层</th><th>共享站台</th><th>进出站能力</th><th>换乘能力</th><th>商业开发</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pl-rule" id="plat-rule">
+        <b>口径说明（只读）</b>：站厅规模（小型 / 中型 / 大型 / 超大型）决定进出站能力；站台长度分 S / M / L 档，可停编组取宿主
+        <code>CM.Metro.platCars</code>（地铁 4 / 6 / 8 节，轻轨、电车等按制式换算）；站台形式分岛式 / 侧式 / 一岛两侧；站台层列出换乘站的多层站台
+        （天地换乘）；共享站台指宿主 <code>xp</code> 配对的双岛四线同台换乘；进出站 / 换乘能力取宿主编译结果 <code>capG / capX</code>（人次/时）；
+        商业开发等级来自站点 <code>tod</code>。本页仅只读展示宿主已有字段，不做站台改扩建、加轨或配线编辑，不写回宿主。
+      </div>
+    </section>
+  </main>
+
+  <footer class="ro-foot">
+    <span>只读看板：数据来自宿主当前站点 g.net.stations 与编译结果；不修改宿主任何状态。</span>
+    <span class="ro-foot-meta" id="ro-meta"></span>
+  </footer>
+</div>
+<script src="platform-core.js"></script>
+<script src="platform.js"></script>
+</body>
+</html>

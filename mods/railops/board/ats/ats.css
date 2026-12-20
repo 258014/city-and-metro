@@ -1,0 +1,99 @@
+/* RailOps · ATS 越行待避只读页样式（在 board.css 宿主对齐令牌之上追加 ats- 前缀样式） */
+.ro-ats .ats-filters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.ro-ats .ats-filters select { min-width: 150px; height: 30px; border-radius: 9px; }
+.ro-ats .ats-legend { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--ro-muted); flex-wrap: wrap; margin-left: auto; }
+.ro-ats .ats-lg { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ro-ats .ats-dot-exp { background: #2a9d8f; }
+.ro-ats .ats-dot-wait { background: #d99a00; }
+.ro-ats .ats-dot-bad { display: inline-block; width: 8px; height: 8px; border-radius: 2px; transform: rotate(45deg); background: var(--ro-bad); }
+
+.ro-ats .ats-table-wrap {
+  overflow: auto;
+  max-height: calc(100vh - 330px);
+  min-height: 200px;
+}
+.ro-ats .ats-table { font-size: 11.5px; }
+.ro-ats .ats-table thead th { padding: 6px 7px; }
+.ro-ats .ats-table tbody td { padding: 5px 7px; }
+.ro-ats .ats-table tbody tr { cursor: pointer; }
+.ro-ats .ats-table tbody tr.is-pinned td { background: #fff6e2; }
+.ro-ats .ats-table tbody tr.ats-row-conflict td { background: #fdf1f0; }
+.ro-ats .ats-table tbody tr.ats-row-pinned.ats-row-conflict td,
+.ro-ats .ats-table tbody tr.ats-row-conflict.is-pinned td { background: #fbe4e2; }
+.ro-ats .ats-td-strong { font-weight: 700; color: var(--ro-accent); letter-spacing: .2px; }
+.ro-ats .ats-td-code { font-weight: 600; color: var(--ro-ink); }
+.ro-ats .ats-td-muted { color: var(--ro-muted); }
+.ro-ats .ats-td-wait { font-weight: 700; color: var(--ro-warn); }
+.ro-ats .ats-td-bad { font-weight: 700; color: var(--ro-bad); }
+.ro-ats .ats-td-left { text-align: left !important; }
+
+.ro-ats .ats-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.ro-ats .ats-badge-wait { color: var(--ro-warn); background: var(--ro-warn-soft); }
+.ro-ats .ats-badge-pass { color: var(--ro-accent); background: var(--ro-accent-soft); }
+.ro-ats .ats-badge-conflict { color: var(--ro-bad); background: var(--ro-bad-soft); }
+
+.ro-ats .ats-rule {
+  padding: 8px 12px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ro-muted);
+  border-top: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.ro-ats .ats-rule b { color: var(--ro-ink); }
+.ro-ats .ats-rule strong { color: var(--ro-warn); }
+.ro-ats .ats-rule code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ro-bg);
+  font: 500 10.5px/1.4 ui-monospace, Consolas, "SF Mono", monospace;
+  color: var(--ro-accent);
+}
+.ro-ats .ats-cand { margin-top: 4px; color: var(--ro-muted); }
+.ro-ats .ats-cand b { color: var(--ro-accent); }
+.ro-ats .ats-cand-chip {
+  display: inline-block;
+  margin: 2px 4px 0 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ro-teal-soft, rgba(42, 157, 143, .12));
+  color: #1c7f74;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.ro-ats .ro-warn { background: var(--ro-warn-soft); border-color: rgba(201, 130, 0, .28); color: #7d5410; }
+
+@media (max-width: 980px) {
+  .ro-ats .ats-table-wrap { max-height: 300px; }
+}
+@media (max-height: 500px) {
+  .ro-ats .ats-filters { padding: 6px 9px; }
+  .ro-ats .ats-legend { display: none; }
+  .ro-ats .ats-table-wrap { max-height: 220px; }
+  .ro-ats .ats-rule { display: none; }
+}
+
+/* 推演记录（本地留存） */
+.ats-history-wrap { max-height: 220px; min-height: 0; }
+.ats-history-table { font-size: 11px; }
+.ats-history-table tbody tr { cursor: default; }
+.ats-history-empty { padding: 16px 10px !important; color: var(--ro-muted) !important; text-align: center !important; }
+
+.ats-bad { color: #d83a3a; font-weight: 600; }

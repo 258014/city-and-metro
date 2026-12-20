@@ -8,9 +8,9 @@ import vm from 'node:vm';
 import { geoIndex } from './geo-index.mjs';
 
 export const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// CityRail 调度实验室（社区修改版）：mods/cityrail/app 是独立打包的 React 子应用，原样发布、不参与宿主脚本 VM 校验。
+// RailOps（社区修改版）：mods/railops/board 是独立只读页（原生 HTML/CSS/JS，无构建步骤），原样发布、不参与宿主脚本校验与引用扫描。
 export const gameEntries = ['index.html', 'css', 'img', 'js', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'licenses', 'mods'];
-const modAppPrefix = 'mods/cityrail/app/';
+const modBoardPrefix = 'mods/railops/board/';
 const documentationAssets = new Set([
   'img/screenshot-map-selection.png',
   'img/screenshot-tokyo-day.png',
@@ -59,7 +59,7 @@ export async function inspectGame(root = projectRoot) {
     if (info.size > 25 * 1024 * 1024) throw new Error('单个资源超过25 MiB：' + rel);
     const bytes = await readFile(file);
     files.set(file, { rel, bytes });
-    if (rel.endsWith('.js') && !rel.startsWith(modAppPrefix)) new vm.Script(bytes.toString(), { filename: rel });
+    if (rel.endsWith('.js') && !rel.startsWith(modBoardPrefix)) new vm.Script(bytes.toString(), { filename: rel });
   }
   for (const entry of gameEntries) await scan(path.join(root, entry));
   function requireAsset(base, ref) {
@@ -86,7 +86,7 @@ export async function inspectGame(root = projectRoot) {
   await geoIndex(root);
   for (const [, ref] of html.matchAll(/(?:src|href)=["']([^"']+)["']/g)) requireAsset(root, ref);
   for (const { rel, bytes } of files.values()) {
-    if (rel.startsWith(modAppPrefix)) continue;
+    if (rel.startsWith(modBoardPrefix)) continue;
     const text = bytes.toString();
     if (rel.endsWith('.css')) {
       for (const [, ref] of text.matchAll(/url\(\s*['"]?([^)'"\s]+)['"]?\s*\)/g)) requireAsset(path.dirname(path.join(root, rel)), ref);
@@ -94,7 +94,7 @@ export async function inspectGame(root = projectRoot) {
       for (const [, ref] of text.matchAll(/['"]((?:img|js|css|licenses)\/[^'"\s]+\.(?:png|svg|jpg|webp|js|css|txt|json)|(?:LICENSE|THIRD_PARTY_NOTICES)\.txt)['"]/gi)) requireAsset(root, ref);
     }
   }
-  for (const { rel } of files.values()) if (rel.endsWith('.js') && !rel.startsWith(modAppPrefix) && !referenced.has(path.join(root, rel))) throw new Error('未引用的游戏脚本：' + rel);
+  for (const { rel } of files.values()) if (rel.endsWith('.js') && !rel.startsWith(modBoardPrefix) && !referenced.has(path.join(root, rel))) throw new Error('未引用的游戏脚本：' + rel);
   for (const name of ['js/vendor/three/LICENSE.txt', 'js/vendor/opencc/LICENSE.txt', 'js/vendor/opencc/Apache-2.0.txt', 'js/vendor/pinyin/LICENSE.txt', 'licenses/Rust-MIT.txt', 'licenses/Rust-Apache-2.0.txt', 'licenses/Rust-stdlib-third-party.txt']) {
     if (!files.has(path.join(root, name))) throw new Error('缺少依赖许可：' + name);
   }

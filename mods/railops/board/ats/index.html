@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · ATS 越行待避（只读）</title>
+<link rel="stylesheet" href="../board.css">
+<link rel="stylesheet" href="ats.css">
+</head>
+<body>
+<div class="ro-board ro-ats" data-testid="railops-ats">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1>ATS 越行待避</h1>
+        <p class="ro-sub">RailOps 只读推演 · 慢车待避 / 快车越行 / 15 秒余量（宿主不模拟越行）</p>
+      </div>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <section class="ro-controls" aria-label="ATS 推演参数">
+    <label class="ro-field ro-field-wide">
+      <span>线路</span>
+      <select id="ats-line" data-testid="railops-ats-line"></select>
+    </label>
+    <label class="ro-field ro-field-wide">
+      <span>慢车交路（全程站站停）</span>
+      <select id="ats-base" data-testid="railops-ats-base"></select>
+    </label>
+    <label class="ro-field ro-field-wide">
+      <span>快车 / 区间车交路</span>
+      <select id="ats-exp" data-testid="railops-ats-exp"></select>
+    </label>
+    <label class="ro-field">
+      <span>方向</span>
+      <select id="ats-dir" data-testid="railops-ats-dir">
+        <option value="up">上行</option>
+        <option value="down">下行</option>
+      </select>
+    </label>
+    <label class="ro-field">
+      <span>时段（宿主频率）</span>
+      <select id="ats-period" data-testid="railops-ats-period"></select>
+    </label>
+    <label class="ro-field">
+      <span>首班</span>
+      <input id="ats-start" data-testid="railops-ats-start" type="time" step="60" value="06:00">
+    </label>
+    <label class="ro-field">
+      <span>末班</span>
+      <input id="ats-end" data-testid="railops-ats-end" type="time" step="60" value="23:00">
+    </label>
+    <label class="ro-field">
+      <span>慢车间隔（分）</span>
+      <input id="ats-local-hw" data-testid="railops-ats-local-hw" type="number" min="1" max="120" step="0.1" inputmode="decimal" placeholder="取宿主">
+    </label>
+    <label class="ro-field">
+      <span>快车间隔（分）</span>
+      <input id="ats-exp-hw" data-testid="railops-ats-exp-hw" type="number" min="1" max="120" step="0.1" inputmode="decimal" placeholder="取宿主">
+    </label>
+    <label class="ro-field">
+      <span>余量（秒）</span>
+      <input id="ats-margin" data-testid="railops-ats-margin" type="number" min="0" max="120" step="1" value="15" inputmode="numeric">
+    </label>
+    <label class="ro-field">
+      <span>待避线（预览）</span>
+      <select id="ats-hold-mode" data-testid="railops-ats-hold-mode" title="待避线配置仅作预览：双向共用 / 上下行独立 / 仅上行 / 仅下行 / 无待避线">
+        <option value="both">双向共用</option>
+        <option value="separate">上下行独立</option>
+        <option value="up">仅上行</option>
+        <option value="down">仅下行</option>
+        <option value="none">无待避线</option>
+      </select>
+    </label>
+    <button type="button" class="ro-reset" id="ats-reset" data-testid="railops-ats-reset">恢复默认</button>
+  </section>
+
+  <section class="ro-summary" id="ats-summary" data-testid="railops-ats-summary" aria-live="polite"></section>
+
+  <div class="ro-empty" id="ats-empty" data-testid="railops-ats-empty">等待宿主状态…</div>
+
+  <main class="ro-main" id="ats-main" hidden>
+    <section class="ro-card ats-table-card">
+      <div class="ro-card-head">
+        <h2>待避 / 越行事件</h2>
+        <div class="ro-card-tools">
+          <span class="ro-card-note" id="ats-table-note"></span>
+          <button type="button" class="ro-export-btn" id="ats-export-csv" data-testid="railops-ats-export-csv" title="导出当前筛选后的事件/冲突表为 CSV">导出 CSV</button>
+        </div>
+      </div>
+      <div class="ats-filters">
+        <label class="ro-field">
+          <span>筛选</span>
+          <select id="ats-filter" data-testid="railops-ats-filter">
+            <option value="all">全部事件</option>
+            <option value="wait">仅需待避（待避 &gt; 0 秒）</option>
+            <option value="pass">仅越行（无需额外待避）</option>
+            <option value="conflict">仅无法待避冲突</option>
+          </select>
+        </label>
+        <span class="ats-legend" aria-hidden="true">
+          <span class="ats-lg"><i class="ro-dot ro-dot-up"></i>慢车</span>
+          <span class="ats-lg"><i class="ro-dot ats-dot-exp"></i>快车 / 区间车</span>
+          <span class="ats-lg"><i class="ro-dot ats-dot-wait"></i>待避</span>
+          <span class="ats-lg"><i class="ats-dot-bad"></i>无法待避</span>
+        </span>
+      </div>
+      <div class="ats-table-wrap" id="ats-table-wrap">
+        <table class="ro-table ats-table" id="ats-events-table" data-testid="railops-ats-events">
+          <thead><tr>
+            <th>快车时刻</th><th>类型</th><th>快车</th><th>慢车</th><th>越行站</th>
+            <th>慢车到达</th><th>原定发车</th><th>调整后发车</th><th>待避</th><th>余量</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="ats-rule" id="ats-rule">
+        <b>推演口径（mod 侧只读，不改宿主）</b>：宿主游戏不模拟越行；本页按宿主慢车（全程站站停）与快车/区间车交路的
+        <code>legSec</code> / <code>dw</code> / 站序生成班次——快车只在「慢车停靠、快车通过」的<strong>越行站</strong>越行，
+        慢车须等快车通过后至少 <strong>15 秒</strong>（可调）再发车；待避后慢车后续时刻顺延，可被后续快车再次追上；
+        若快车在停靠站或区间追上慢车，会<strong>回溯到此前最近的可用越行站</strong>安排慢车待避并顺延后续时刻；
+        只有连更早的越行站也没有可用条件时，才记为「无法待避」冲突。余量只校验越行站发车，不校验随后跟随间隔。
+        <strong>待避线</strong>为预览参数：仅允许的方向可在越行站待避（仅上行 / 仅下行 / 无待避线会使其方向记冲突）；
+        双向共用时按「慢车到达待避线 → 离站后保留一个余量的释放期」与对向待避占用窗口比较，不足余量记为双向占用冲突；上下行独立不做跨方向校验。
+        时段频率默认取宿主 <code>CM.Fleet.lineInfo</code> 的工作日四时段值，间隔可手动覆盖（仅本页预览），不写回宿主调度与存档；
+        事件 / 冲突表任一行出现「次日」时刻即给出跨日提示。推演记录按日期时间保存在本机浏览器（localStorage，mod 自己的 key），可随时清空。
+        <div class="ats-cand" id="ats-cand" data-testid="railops-ats-cand"></div>
+      </div>
+    </section>
+
+    <section class="ro-card ats-chart-card">
+      <div class="ro-card-head">
+        <h2>越行运行图</h2>
+        <div class="ro-card-tools">
+          <span class="ro-chart-hint">悬停看车次 / 待避点 · 点行高亮 · 可横向滚动</span>
+          <button type="button" class="ro-export-btn" id="ats-export-png" data-testid="railops-ats-export-png" title="导出当前越行运行图为 PNG（含线路、交路、方向时段、间隔与事件摘要）">导出 PNG</button>
+        </div>
+      </div>
+      <div class="ro-chart-wrap" id="ats-chart-wrap">
+        <canvas id="ats-chart" data-testid="railops-ats-chart" aria-label="越行运行图"></canvas>
+        <div class="ro-tip" id="ats-tip" hidden></div>
+      </div>
+    </section>
+
+    <section class="ro-card ats-history-card">
+      <div class="ro-card-head">
+        <h2>推演记录（本地留存）</h2>
+        <div class="ro-card-tools">
+          <span class="ro-card-note" id="ats-history-note"></span>
+          <button type="button" class="ro-export-btn" id="ats-history-clear" data-testid="railops-ats-history-clear" title="清空本机保存的 ATS 推演记录（仅 mod 自己的 localStorage key）">清空记录</button>
+        </div>
+      </div>
+      <div class="ro-table-wrap ats-history-wrap">
+        <table class="ro-table ats-history-table" id="ats-history-table" data-testid="railops-ats-history">
+          <thead><tr>
+            <th>日期时间</th><th>线路</th><th>慢车 → 快车交路</th><th>方向 · 时段</th><th>运营窗口</th><th>待避线</th>
+            <th>待避</th><th>越行</th><th>冲突</th><th>最大单次待避</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ro-foot">
+    <span>只读推演：不改写宿主交路、列车、调度、客流与存档；所有参数仅用于本页预览，推演记录仅存本机浏览器。</span>
+    <span class="ro-foot-meta" id="ro-meta"></span>
+  </footer>
+</div>
+<script src="../export-core.js"></script>
+<script src="ats-core.js"></script>
+<script src="ats.js"></script>
+</body>
+</html>

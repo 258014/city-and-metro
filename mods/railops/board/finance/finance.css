@@ -1,0 +1,129 @@
+/* RailOps · 运营 / 收支只读看板样式（在 board.css 基础令牌/卡片/摘要之上追加 fin- 前缀样式） */
+.ro-finance .fin-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ro-finance .fin-main[hidden] { display: none; }
+.fin-card { overflow: hidden; }
+.fin-comp {
+  padding: 11px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fin-comp-empty { font-size: 12px; color: var(--ro-muted); padding: 4px 0; }
+.fin-comp-row { display: flex; flex-direction: column; gap: 4px; }
+.fin-comp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ro-muted); }
+.fin-comp-head b { color: var(--ro-ink); font-size: 12px; font-weight: 600; }
+.fin-comp-amt { font-variant-numeric: tabular-nums; color: var(--ro-ink); font-weight: 600; }
+.fin-bar {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--ro-card-soft);
+  box-shadow: inset 0 0 0 1px var(--ro-line-soft);
+}
+.fin-seg { height: 100%; min-width: 0; }
+.fin-seg-fare { background: #2f6fa8; }
+.fin-seg-grant { background: #6ea8d8; }
+.fin-seg-commerce { background: #4ea78a; }
+.fin-seg-other { background: #d9a23c; }
+.fin-seg-ops { background: #c2711a; }
+.fin-seg-todCost { background: #e0b45a; }
+.fin-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--ro-muted); }
+.fin-lg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.fin-sw { width: 9px; height: 9px; border-radius: 3px; display: inline-block; flex: none; }
+.fin-pct { color: var(--ro-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.fin-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.fin-filters .ro-field > span { font-size: 10.5px; color: var(--ro-muted); padding-left: 2px; }
+.fin-filters select { min-width: 150px; height: 30px; border-radius: 10px; border: 1px solid var(--ro-line); background: #fff; padding: 0 8px; }
+
+.fin-wrap {
+  overflow: auto;
+  max-height: calc(100vh - 400px);
+  min-height: 190px;
+}
+.fin-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fin-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ro-card-soft);
+  color: var(--ro-muted);
+  font-weight: 600;
+  text-align: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ro-line);
+  border-right: 1px solid var(--ro-line-soft);
+}
+.fin-table thead th:last-child { border-right: 0; }
+.fin-table tbody td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  border-right: 1px solid var(--ro-line-soft);
+  text-align: right;
+  color: var(--ro-ink);
+}
+.fin-table tbody td:last-child { border-right: 0; }
+.fin-table tbody td.fin-td-left { text-align: left !important; }
+.fin-table tbody td.fin-td-center { text-align: center !important; }
+.fin-table tbody tr:nth-child(even) td { background: #fafcfe; }
+.fin-table tbody tr.fin-row-cur td { background: #fff8e8 !important; }
+.fin-pos { color: var(--ro-good); font-weight: 600; }
+.fin-neg { color: var(--ro-bad); font-weight: 600; }
+.fin-strong { font-weight: 700; color: var(--ro-ink); }
+.fin-muted { color: var(--ro-faint); }
+.fin-none { padding: 18px 10px !important; color: var(--ro-muted) !important; text-align: center !important; }
+.fin-cur-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ro-warn);
+  background: var(--ro-warn-soft);
+}
+
+.fin-rule {
+  padding: 8px 12px 10px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ro-muted);
+  border-top: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.fin-rule b { color: var(--ro-ink); }
+.fin-rule code { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; padding: 0 3px; border-radius: 4px; background: rgba(27, 54, 92, .06); }
+
+@media (max-width: 980px) {
+  .fin-wrap { max-height: 320px; }
+}
+@media (max-height: 500px) {
+  .fin-main { gap: 7px; }
+  .fin-comp { padding: 7px 9px 8px; gap: 6px; }
+  .fin-filters { padding: 6px 9px; gap: 6px 8px; }
+  .fin-filters select { height: 28px; font-size: 11.5px; }
+  .fin-wrap { max-height: 220px; }
+  .fin-rule { display: none; }
+  .fin-table { font-size: 11px; }
+}

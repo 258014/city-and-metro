@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · 运行图 / 时刻表与实时列车（只读）</title>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="live/live.css">
+<link rel="stylesheet" href="template/template.css">
+</head>
+<body>
+<div class="ro-board" data-testid="railops-board">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1 id="ro-h1">运行图 / 时刻表</h1>
+        <p class="ro-sub" id="ro-subline">RailOps 只读看板 · 时刻表推演与宿主实时列车 · 数据来自《城市与地铁》当前城市</p>
+      </div>
+    </div>
+    <div class="ro-subtabs" role="tablist" aria-label="运行图页视图" data-testid="railops-subtabs">
+      <button type="button" class="ro-subtab is-active" id="ro-sub-timetable" data-sub="timetable" role="tab" aria-selected="true" aria-controls="ro-view-timetable">时刻表 / 运行图</button>
+      <button type="button" class="ro-subtab" id="ro-sub-live" data-sub="live" role="tab" aria-selected="false" aria-controls="ro-view-live" data-testid="railops-subtab-live">实时列车</button>
+      <button type="button" class="ro-subtab" id="ro-sub-template" data-sub="template" role="tab" aria-selected="false" aria-controls="ro-view-template" data-testid="railops-subtab-template">时刻模板</button>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <div class="ro-subview" id="ro-view-timetable">
+    <section class="ro-controls" aria-label="推演参数">
+      <label class="ro-field ro-field-wide">
+        <span>线路</span>
+        <select id="ro-line" data-testid="railops-line"></select>
+      </label>
+      <label class="ro-field ro-field-wide">
+        <span>交路</span>
+        <select id="ro-route" data-testid="railops-route"></select>
+      </label>
+      <label class="ro-field">
+        <span>方向</span>
+        <select id="ro-dir" data-testid="railops-dir">
+          <option value="both">双向</option>
+          <option value="up">仅上行</option>
+          <option value="down">仅下行</option>
+        </select>
+      </label>
+      <label class="ro-field">
+        <span>时段</span>
+        <select id="ro-period" data-testid="railops-period" title="宿主工作日四时段（早高峰 / 平峰 / 晚高峰 / 夜间）">
+          <option value="0">早高峰</option>
+          <option value="1">平峰</option>
+          <option value="2">晚高峰</option>
+          <option value="3">夜间</option>
+        </select>
+      </label>
+      <label class="ro-field">
+        <span>首班</span>
+        <input id="ro-start" data-testid="railops-start" type="time" step="60" value="06:00">
+      </label>
+      <label class="ro-field">
+        <span>末班</span>
+        <input id="ro-end" data-testid="railops-end" type="time" step="60" value="23:00">
+      </label>
+      <label class="ro-field">
+        <span>间隔（分）</span>
+        <input id="ro-headway" data-testid="railops-headway" type="number" min="1" max="120" step="0.1" value="" placeholder="跟随宿主" inputmode="decimal" title="默认跟随宿主该交路该时段频率（60 ÷ 频率，列/时）；手动输入即覆盖预览，清空恢复跟随宿主">
+      </label>
+      <button type="button" class="ro-reset" id="ro-reset">恢复默认</button>
+    </section>
+
+    <section class="ro-summary" id="ro-summary" data-testid="railops-summary" aria-live="polite"></section>
+
+    <div class="ro-empty" id="ro-empty" data-testid="railops-empty">等待宿主状态…</div>
+
+    <main class="ro-main" id="ro-main" hidden>
+      <section class="ro-card ro-table-card">
+        <div class="ro-card-head">
+          <h2>时刻表</h2>
+          <div class="ro-card-tools">
+            <span class="ro-card-note" id="ro-table-note"></span>
+            <button type="button" class="ro-export-btn" id="ro-export-csv" data-testid="railops-export-csv" title="导出当前时刻表为 CSV（UTF-8 BOM，含各站到点/发点）">导出 CSV</button>
+          </div>
+        </div>
+        <div class="ro-table-wrap" id="ro-table-wrap">
+          <table class="ro-table" id="ro-table" data-testid="railops-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="ro-card ro-chart-card">
+        <div class="ro-card-head">
+          <h2>运行图</h2>
+          <div class="ro-card-tools">
+            <span class="ro-chart-hint">悬停看车次 · 可横向滚动</span>
+            <div class="ro-legend" aria-hidden="true">
+              <span class="ro-legend-item"><i class="ro-dot ro-dot-up"></i>上行</span>
+              <span class="ro-legend-item"><i class="ro-dot ro-dot-down"></i>下行</span>
+            </div>
+            <button type="button" class="ro-export-btn" id="ro-export-png" data-testid="railops-export-png" title="导出当前运行图为 PNG（含线路、时段、间隔、班次与摘要）">导出 PNG</button>
+          </div>
+        </div>
+        <div class="ro-chart-wrap" id="ro-chart-wrap">
+          <canvas id="ro-chart" data-testid="railops-chart" aria-label="列车运行图"></canvas>
+          <div class="ro-tip" id="ro-tip" hidden></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="ro-foot">
+      <span>只读推演：不改写宿主排班、客流与存档；首班 / 末班仅用于本页预览；间隔默认跟随宿主该交路该时段频率（60 ÷ 频率），可手动覆盖。</span>
+      <span class="ro-foot-meta" id="ro-meta"></span>
+    </footer>
+  </div>
+
+  <div class="ro-subview" id="ro-view-live" hidden>
+    <section class="ro-summary" id="lv-summary" data-testid="railops-live-summary"></section>
+
+    <div class="ro-empty" id="lv-empty" data-testid="railops-live-empty">等待宿主状态…</div>
+
+    <main class="ro-main lv-main" id="lv-main" hidden>
+      <section class="ro-card lv-groups-card">
+        <div class="ro-card-head">
+          <h2>线路 / 交路实时总览</h2>
+          <span class="ro-card-note" id="lv-group-note"></span>
+        </div>
+        <div class="ro-table-wrap lv-table-wrap">
+          <table class="ro-table lv-table" id="lv-groups-table" data-testid="railops-live-groups">
+            <thead>
+              <tr>
+                <th>线路</th>
+                <th>交路</th>
+                <th>方向</th>
+                <th>在线 / 需要</th>
+                <th>差距</th>
+                <th title="宿主按当前发车频率折算（3600 ÷ 列/时）">行车间隔</th>
+                <th>周转周期</th>
+                <th>上次发车</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ro-card lv-trains-card">
+        <div class="ro-card-head">
+          <h2>在线列车</h2>
+          <div class="ro-card-tools">
+            <span class="ro-card-note" id="lv-trains-note"></span>
+          </div>
+        </div>
+        <div class="lv-filters" aria-label="列车筛选">
+          <label class="lv-field">
+            <span>线路</span>
+            <select id="lv-filter-line" data-testid="railops-live-line">
+              <option value="all">全部线路</option>
+            </select>
+          </label>
+          <label class="lv-field">
+            <span>状态</span>
+            <select id="lv-filter-state" data-testid="railops-live-state">
+              <option value="all">全部</option>
+              <option value="run">区间运行</option>
+              <option value="dwell">停靠站台</option>
+              <option value="hold">等候发车</option>
+            </select>
+          </label>
+          <label class="lv-field">
+            <span>满载</span>
+            <select id="lv-filter-load" data-testid="railops-live-load">
+              <option value="all">全部</option>
+              <option value="good">舒适 &lt;50%</option>
+              <option value="fair">一般 50–80%</option>
+              <option value="crowded">拥挤 80–100%</option>
+              <option value="over">超员 &gt;100%</option>
+            </select>
+          </label>
+          <label class="lv-field">
+            <span>排序</span>
+            <select id="lv-sort" data-testid="railops-live-sort">
+              <option value="line">线路 / 交路 / 车号</option>
+              <option value="loadDesc">满载率 高→低</option>
+              <option value="loadAsc">满载率 低→高</option>
+              <option value="speedDesc">速度 高→低</option>
+              <option value="code">车号</option>
+            </select>
+          </label>
+          <button type="button" class="ro-reset lv-reset" id="lv-reset" data-testid="railops-live-reset">重置筛选</button>
+        </div>
+        <div class="ro-table-wrap lv-table-wrap lv-trains-wrap" id="lv-table-wrap">
+          <table class="ro-table lv-table" id="lv-trains-table" data-testid="railops-live-trains">
+            <thead>
+              <tr>
+                <th>车号</th>
+                <th>线路</th>
+                <th>交路</th>
+                <th>方向</th>
+                <th>状态</th>
+                <th>位置</th>
+                <th>进度</th>
+                <th>速度</th>
+                <th>载客 / 定员</th>
+                <th>满载率</th>
+                <th>编组 · 车型</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="lv-rule">
+          <b>实时列车口径（只读）</b>：直接读取宿主正在仿真的列车（<code>CM.agents</code> 的列车、交路分组与时刻），每 500ms 刷新（仅本子页激活时加速，其他页 800ms）。
+          状态分「区间运行 / 停靠站台 / 等候发车（在终点或折返点待发）」；位置显示当前区间或停靠站；进度为当前区间内的时间占比；速度来自宿主当前速度；载客 = 宿主按断面客流 ÷ 频率估算的本趟车上人数，满载率 = 载客 ÷ 定员。
+          满载分档：<b>舒适 &lt;50% · 一般 50–80% · 拥挤 80–100% · 超员 &gt;100%</b>（mod 侧展示分档，非宿主规则）。宿主本身不模拟越行；本页不改变列车运行、调度与存档。
+        </div>
+      </section>
+    </main>
+
+    <footer class="ro-foot">
+      <span>只读实时快照：不改写宿主运行、调度与存档；离开本子页后恢复 800ms 轮询，面板关闭即停止采集实时列车。</span>
+      <span class="ro-foot-meta" id="lv-meta"></span>
+    </footer>
+  </div>
+
+  <div class="ro-subview" id="ro-view-template" hidden>
+    <section class="ro-summary" id="tpl-summary" data-testid="railops-template-summary" aria-live="polite"></section>
+
+    <div class="ro-empty" id="tpl-empty" data-testid="railops-template-empty">等待宿主状态…</div>
+
+    <main class="ro-main tp-main" id="tpl-main" hidden>
+      <section class="ro-card">
+        <div class="ro-card-head">
+          <h2>线路时刻模式</h2>
+          <span class="ro-card-note">智能调度 / 手动时刻 · 四时段投入列车数（宿主 g.fleet.ops 与 lineInfo）</span>
+        </div>
+        <div class="tp-controls">
+          <label class="ro-field ro-field-wide">
+            <span>线路</span>
+            <select id="tpl-line" data-testid="railops-template-line"></select>
+          </label>
+          <label class="ro-field">
+            <span>时段</span>
+            <select id="tpl-period" data-testid="railops-template-period"></select>
+          </label>
+          <button type="button" class="ro-reset" id="tpl-reset" data-testid="railops-template-reset">重置筛选</button>
+        </div>
+        <div class="ro-table-wrap tp-wrap">
+          <table class="ro-table tp-table" id="tpl-lines-table" data-testid="railops-template-lines">
+            <thead><tr>
+              <th>线路</th><th>模式</th><th>交路数</th>
+              <th>早高峰</th><th>平峰</th><th>晚高峰</th><th>夜间</th>
+              <th>当前时段需要</th><th>缺口 / 富余</th><th>当前时段运能</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="ro-card">
+        <div class="ro-card-head">
+          <h2>交路时刻模板明细</h2>
+          <span class="ro-card-note" id="tpl-routes-note"></span>
+        </div>
+        <div class="ro-table-wrap tp-wrap">
+          <table class="ro-table tp-table" id="tpl-routes-table" data-testid="railops-template-routes">
+            <thead><tr>
+              <th>线路</th><th>交路</th><th>类型</th><th>频率</th><th>间隔</th>
+              <th>当前时段投入</th><th>需要</th><th>缺口 / 富余</th>
+              <th>单列定员</th><th>运能（人/时）</th><th>满载率</th><th>手动模板（早/平/晚/夜）</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="tp-rule" data-testid="railops-template-rule">
+        <b>时刻模板口径（mod 侧只读整理，不改宿主）</b>：宿主 <code>g.fleet.ops[线路]</code> 记录该线为<b>智能调度（auto）</b>还是<b>手动时刻（manual）</b>，
+        手动模式下 <code>ops.n[交路]</code> 保存工作日四时段（早高峰 / 平峰 / 晚高峰 / 夜间）投入列车数；本页只读展示这些投入与
+        <code>CM.Fleet.lineInfo</code> 的每时段实际频率 <code>f</code>、需要列车 <code>needN</code>、单列运能 <code>capH</code>：
+        行车间隔 = 60 ÷ f；单列定员 = capH ÷ f（人/列，即定员 × 编组）；运能 = capH（人/时）。
+        智能调度线路的「当前时段投入」取宿主实际开行列车数；未配置手动模板时显示「—」。本页不修改宿主模式、配车或时刻表，也不写回存档。
+      </div>
+    </main>
+
+    <footer class="ro-foot">
+      <span>只读整理：数据来自宿主 g.fleet.ops 与 CM.Fleet.lineInfo；不修改宿主调度、配车与存档。</span>
+      <span class="ro-foot-meta" id="tpl-meta"></span>
+    </footer>
+  </div>
+</div>
+<script src="export-core.js"></script>
+<script src="timetable-core.js"></script>
+<script src="live/live-core.js"></script>
+<script src="live/live.js"></script>
+<script src="template/template-core.js"></script>
+<script src="template/template.js"></script>
+<script src="board.js"></script>
+</body>
+</html>

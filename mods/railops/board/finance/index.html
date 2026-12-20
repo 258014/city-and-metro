@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · 运营 / 收支（只读）</title>
+<link rel="stylesheet" href="../board.css">
+<link rel="stylesheet" href="finance.css">
+</head>
+<body>
+<div class="ro-board ro-finance" data-testid="railops-finance">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1>运营 / 收支</h1>
+        <p class="ro-sub">RailOps 只读看板 · 数据来自《城市与地铁》经营账本（g.econ：资金 / 票价 / 满意度 / 月账）</p>
+      </div>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <section class="ro-summary" id="fin-summary" data-testid="railops-finance-summary" aria-live="polite"></section>
+
+  <div class="ro-empty" id="fin-empty" data-testid="railops-finance-empty">等待宿主状态…</div>
+
+  <main class="fin-main" id="fin-main" hidden>
+    <section class="ro-card fin-card" id="fin-comp-card">
+      <div class="ro-card-head">
+        <h2>收支构成</h2>
+        <span class="ro-card-note">按最近 12 个已结算月合计 · 单位万元（宿主内部单位）</span>
+      </div>
+      <div class="fin-comp" id="fin-comp" data-testid="railops-finance-comp"></div>
+    </section>
+
+    <section class="ro-card fin-card">
+      <div class="ro-card-head">
+        <h2>月度账本</h2>
+        <span class="ro-card-note" id="fin-months-note"></span>
+      </div>
+      <div class="fin-filters">
+        <label class="ro-field">
+          <span>范围</span>
+          <select id="fin-range" data-testid="railops-finance-range">
+            <option value="12">最近 12 个已结算月</option>
+            <option value="all">全部已结算月</option>
+          </select>
+        </label>
+      </div>
+      <div class="fin-wrap">
+        <table class="fin-table" id="fin-table" data-testid="railops-finance-table">
+          <thead><tr>
+            <th>月份</th><th>票款</th><th>财政拨款</th><th>商业开发</th><th>其他收入</th>
+            <th>运营成本</th><th>商业成本</th><th>经营净额</th><th>建设支出</th><th>月末资金</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="fin-rule" id="fin-rule">
+        <b>口径说明（只读）</b>：金额单位万元（宿主内部单位）。收入 = 票款 + 财政拨款 + 商业开发 + 其他收入（任务奖励 + 政府合同 + 列车出售），对应宿主
+        <code>Economy.incomeOf</code> 口径；运营成本 = 行车运营费用 + 车站商业运营维护，对应 <code>Economy.opsOf</code> 口径；建设支出 = 新建 / 拆除 / 改建 / 迁改；
+        经营净额 = 收入 − 运营成本（不含建设支出、债券募集与还本付息）；月末资金取宿主账本 <code>end</code>；当月为宿主当月累计（进行中）。本页只读展示，不改票价、不调账、不写回存档。
+      </div>
+    </section>
+  </main>
+
+  <footer class="ro-foot">
+    <span>只读看板：数据来自宿主当前经营账本 g.econ；不修改宿主任何状态。</span>
+    <span class="ro-foot-meta" id="ro-meta"></span>
+  </footer>
+</div>
+<script src="finance-core.js"></script>
+<script src="finance.js"></script>
+</body>
+</html>

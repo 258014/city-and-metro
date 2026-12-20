@@ -1,0 +1,80 @@
+/* RailOps · 时刻模板只读页样式（依赖 board.css 令牌；全部 tp- 前缀） */
+.tp-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: stretch; }
+.tp-main[hidden] { display: none; }
+
+.tp-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: #fbfdff;
+}
+.tp-controls .ro-field > span { font-size: 10.5px; color: var(--ro-muted); padding-left: 2px; }
+
+.tp-wrap { max-height: 300px; min-height: 0; }
+.tp-table { font-size: 11.5px; }
+.tp-table thead th { white-space: nowrap; }
+.tp-table tbody tr { cursor: default; }
+.tp-table tbody tr.tp-clickable { cursor: pointer; }
+.tp-table tbody tr.is-pinned td { background: #fff6e2; box-shadow: inset 0 0 0 9999px rgba(217, 154, 0, .08); }
+.tp-td-left { text-align: left !important; }
+.tp-strong { font-weight: 700; color: #2b4f72; }
+.tp-muted { color: var(--ro-faint); }
+.tp-bad { color: var(--ro-bad); font-weight: 600; }
+.tp-good { color: var(--ro-good); font-weight: 600; }
+.tp-none { padding: 18px 10px !important; color: var(--ro-muted) !important; text-align: center !important; white-space: normal !important; }
+.tp-col-cur { background: rgba(47, 111, 168, .07) !important; font-weight: 700; color: #2b4f72; }
+
+.tp-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ro-ink); }
+.tp-line-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(21, 34, 47, .06); }
+
+.tp-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.tp-badge-auto { color: #2b649c; background: var(--ro-accent-soft); }
+.tp-badge-manual { color: #925b0a; background: var(--ro-warn-soft); }
+.tp-badge-low { color: #1f7a4d; background: var(--ro-good-soft); }
+.tp-badge-mid { color: #2b649c; background: var(--ro-accent-soft); }
+.tp-badge-high { color: #925b0a; background: var(--ro-warn-soft); }
+.tp-badge-over { color: #b3261e; background: var(--ro-bad-soft); }
+
+.tp-rule {
+  padding: 9px 12px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ro-muted);
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .95);
+  border-radius: var(--ro-radius);
+  box-shadow: var(--ro-shadow-sm);
+}
+.tp-rule b { color: #3d5368; }
+.tp-rule code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--ro-card-soft);
+  color: #2b4f72;
+}
+
+@media (max-width: 640px) {
+  .tp-controls { padding: 8px; gap: 6px 8px; }
+  .tp-rule { padding: 8px 10px; }
+}
+@media (max-height: 500px) {
+  .tp-wrap { max-height: 200px; }
+  .tp-controls { padding: 6px 9px; gap: 5px 8px; }
+  .tp-rule { font-size: 10.5px; padding: 7px 9px; }
+}
+
+/* 防止宽表把卡片撑出视口（横屏 / 窄屏） */
+.tp-main > .ro-card { min-width: 0; max-width: 100%; }
+.tp-main .ro-table-wrap { max-width: 100%; }

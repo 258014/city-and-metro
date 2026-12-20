@@ -1,0 +1,114 @@
+/* RailOps · 车辆段 / 维保只读看板样式（在 board.css 基础令牌/卡片/摘要之上追加 fl- 前缀样式） */
+.ro-fleet .fl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ro-fleet .fl-main[hidden] { display: none; }
+.fl-card { overflow: hidden; }
+.fl-wrap {
+  overflow: auto;
+  max-height: 250px;
+}
+.fl-wrap-trains { max-height: calc(100vh - 330px); min-height: 180px; }
+.fl-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fl-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ro-card-soft);
+  color: var(--ro-muted);
+  font-weight: 600;
+  text-align: center;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ro-line);
+  border-right: 1px solid var(--ro-line-soft);
+}
+.fl-table thead th:last-child { border-right: 0; }
+.fl-table tbody td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  border-right: 1px solid var(--ro-line-soft);
+  text-align: center;
+  color: var(--ro-ink);
+}
+.fl-table tbody td:last-child { border-right: 0; }
+.fl-table tbody tr:nth-child(even) td { background: #fafcfe; }
+.fl-table tbody tr.fl-clickable { cursor: pointer; }
+.fl-table tbody tr.fl-clickable:hover td { background: var(--ro-accent-soft); }
+.fl-td-left { text-align: left !important; }
+.fl-muted { color: var(--ro-faint); }
+.fl-bad { color: var(--ro-bad); font-weight: 600; }
+.fl-strong { font-weight: 700; color: var(--ro-accent); }
+.fl-none { padding: 18px 10px !important; color: var(--ro-muted) !important; text-align: center !important; }
+
+.fl-line { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ro-ink); }
+.fl-line-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(27, 54, 92, .08); }
+
+.fl-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.fl-badge-normal { color: var(--ro-good); background: var(--ro-good-soft); }
+.fl-badge-attention { color: var(--ro-accent); background: var(--ro-accent-soft); }
+.fl-badge-near { color: var(--ro-warn); background: var(--ro-warn-soft); }
+.fl-badge-overdue { color: var(--ro-bad); background: var(--ro-bad-soft); }
+.fl-badge-gap { color: var(--ro-bad); background: var(--ro-bad-soft); }
+.fl-idle-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ro-muted);
+  background: var(--ro-card-soft);
+}
+
+.fl-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.fl-filters .ro-field > span { font-size: 10.5px; color: var(--ro-muted); padding-left: 2px; }
+.fl-filters select { min-width: 118px; height: 30px; border-radius: 10px; border: 1px solid var(--ro-line); background: #fff; padding: 0 8px; }
+.fl-filters .ro-reset { height: 30px; }
+
+.fl-rule {
+  padding: 8px 12px 10px;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ro-muted);
+  border-top: 1px solid var(--ro-line-soft);
+  background: var(--ro-card-soft);
+}
+.fl-rule b { color: var(--ro-ink); }
+
+@media (max-width: 980px) {
+  .fl-wrap { max-height: 220px; }
+  .fl-wrap-trains { max-height: 300px; }
+}
+@media (max-height: 500px) {
+  .fl-main { gap: 7px; }
+  .fl-filters { padding: 6px 9px; gap: 6px 8px; }
+  .fl-filters select, .fl-filters .ro-reset { height: 28px; font-size: 11.5px; min-width: 104px; }
+  .fl-wrap { max-height: 160px; }
+  .fl-wrap-trains { max-height: 220px; }
+  .fl-rule { display: none; }
+  .fl-table { font-size: 11px; }
+}

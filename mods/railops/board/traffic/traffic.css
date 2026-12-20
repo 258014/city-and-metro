@@ -1,0 +1,97 @@
+/* RailOps · 客流 / 断面只读看板样式（全部 tr- 前缀，沿用宿主对齐视觉令牌） */
+.tr-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: stretch; }
+.tr-main[hidden] { display: none; }
+
+.tr-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: #fbfdff;
+}
+.tr-controls .ro-field > span { font-size: 10.5px; color: var(--ro-muted); padding-left: 2px; }
+.tr-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ro-line-soft);
+  background: #fbfdff;
+}
+.tr-filters .ro-field > span { font-size: 10.5px; color: var(--ro-muted); padding-left: 2px; }
+.tr-filters select { min-width: 130px; height: 30px; border-radius: 8px; border: 1px solid var(--ro-line); background: #fff; padding: 0 8px; }
+.tr-filters .ro-reset { height: 30px; }
+
+.tr-chart-wrap { max-height: 300px; }
+.tr-chart-wrap canvas { width: 100%; }
+
+.tr-table-wrap { max-height: 330px; }
+.tr-section-card .tr-table-wrap { max-height: 280px; }
+.tr-od-card .tr-table-wrap { max-height: 280px; }
+.tr-table thead th { white-space: nowrap; }
+.tr-table tbody td { white-space: nowrap; }
+.tr-td-left { text-align: left !important; }
+.tr-muted { color: var(--ro-faint); }
+.tr-strong { font-weight: 700; color: #2b4f72; }
+.tr-none { padding: 18px 10px !important; color: var(--ro-muted) !important; text-align: center !important; white-space: normal !important; }
+.tr-seg-name { font-weight: 600; color: #22313f; }
+.tr-seg-arrow { color: var(--ro-faint); margin: 0 4px; }
+.tr-loadbar { display: inline-block; width: 54px; height: 5px; border-radius: 3px; background: #e6edf4; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.tr-loadbar > i { display: block; height: 100%; border-radius: 3px; background: var(--ro-accent); }
+.tr-loadbar.is-mid > i { background: #4d8fc9; }
+.tr-loadbar.is-high > i { background: var(--ro-warn); }
+.tr-loadbar.is-over > i { background: var(--ro-bad); }
+
+.tr-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.tr-badge-low { color: #1f7a4d; background: var(--ro-good-soft); }
+.tr-badge-mid { color: #2b649c; background: var(--ro-accent-soft); }
+.tr-badge-high { color: #925b0a; background: var(--ro-warn-soft); }
+.tr-badge-over { color: #b3261e; background: var(--ro-bad-soft); }
+.tr-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; box-shadow: 0 0 0 2px rgba(21, 34, 47, .06); }
+.tr-od-rank { color: var(--ro-muted); font-variant-numeric: tabular-nums; }
+.tr-od-rank.is-top { color: var(--ro-accent); font-weight: 700; }
+
+.tr-rule {
+  padding: 9px 12px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ro-muted);
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .95);
+  border-radius: var(--ro-radius);
+  box-shadow: var(--ro-shadow-sm);
+}
+.tr-rule b { color: #3d5368; }
+.tr-rule code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--ro-card-soft);
+  color: #2b4f72;
+}
+
+@media (max-width: 640px) {
+  .tr-controls, .tr-filters { padding: 8px; gap: 6px 8px; }
+  .tr-rule { padding: 8px 10px; }
+}
+@media (max-height: 500px) {
+  .tr-chart-wrap { max-height: 220px; }
+  .tr-table-wrap { max-height: 220px; }
+  .tr-controls, .tr-filters { padding: 6px 9px; gap: 5px 8px; }
+  .tr-rule { font-size: 10.5px; padding: 7px 9px; }
+}
+
+/* 防止宽表把卡片撑出视口（横屏 / 窄屏） */
+.tr-main > .ro-card, .tr-rule { min-width: 0; max-width: 100%; }
+.tr-main .ro-table-wrap, .tr-main .tr-chart-wrap { max-width: 100%; }

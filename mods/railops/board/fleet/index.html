@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RailOps · 车辆段 / 维保（只读）</title>
+<link rel="stylesheet" href="../board.css">
+<link rel="stylesheet" href="fleet.css">
+</head>
+<body>
+<div class="ro-board ro-fleet" data-testid="railops-fleet">
+  <header class="ro-head">
+    <div class="ro-title">
+      <span class="ro-logo" aria-hidden="true"></span>
+      <div>
+        <h1>车辆段 / 维保</h1>
+        <p class="ro-sub">RailOps 只读推演 · 数据来自《城市与地铁》真实车队（trains / lineInfo）</p>
+      </div>
+    </div>
+    <div class="ro-hostpill" id="ro-hostpill" data-testid="railops-hostpill">等待宿主状态…</div>
+  </header>
+
+  <section class="ro-summary" id="fleet-summary" data-testid="railops-fleet-summary" aria-live="polite"></section>
+
+  <div class="ro-empty" id="fleet-empty" data-testid="railops-fleet-empty">等待宿主状态…</div>
+
+  <main class="fl-main" id="fleet-main" hidden>
+    <section class="ro-card fl-card">
+      <div class="ro-card-head">
+        <h2>线路配属总览</h2>
+        <span class="ro-card-note">配属 / 运能按宿主 CM.Fleet.lineInfo 与列车定员口径 · 点线路可筛选下方明细</span>
+      </div>
+      <div class="fl-wrap">
+        <table class="fl-table" id="fleet-lines-table" data-testid="railops-fleet-lines">
+          <thead><tr><th>线路</th><th>配属列车</th><th>高峰需要</th><th>缺口</th><th>富余</th><th>交路</th><th>超龄</th><th title="配属该线列车的平均定员（车型定员 × 编组）">单列定员（平均）</th><th title="宿主 lineInfo 早高峰各交路运能 capH 合计（频率 × 单列定员）">早高峰运能</th><th>车型构成</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ro-card fl-card">
+      <div class="ro-card-head">
+        <h2>车辆段在库列车（闲置）</h2>
+        <span class="ro-card-note">未配属线路的列车即停放在车辆段在库（宿主未设容量上限，本页不做容量推演）</span>
+      </div>
+      <div class="fl-wrap">
+        <table class="fl-table" id="fleet-idle-table" data-testid="railops-fleet-idle">
+          <thead><tr><th>车号</th><th>车型</th><th>编组</th><th>定员</th><th>购置年月</th><th>车龄</th><th>寿命状态</th><th>残值</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ro-card fl-card" id="fleet-trains-card">
+      <div class="ro-card-head">
+        <h2>维保明细（车龄推演）</h2>
+        <span class="ro-card-note" id="fleet-trains-note"></span>
+      </div>
+      <div class="fl-filters">
+        <label class="ro-field">
+          <span>线路</span>
+          <select id="fl-filter-line" data-testid="railops-fleet-filter-line"></select>
+        </label>
+        <label class="ro-field">
+          <span>状态</span>
+          <select id="fl-filter-status" data-testid="railops-fleet-filter-status">
+            <option value="all">全部状态</option>
+            <option value="assigned">运用中</option>
+            <option value="idle">车辆段闲置</option>
+            <option value="normal">正常（&lt;50% 寿命）</option>
+            <option value="attention">定期检修关注（≥50%）</option>
+            <option value="near">临近寿命（≥80%）</option>
+            <option value="overdue">超龄（&gt;100%）</option>
+          </select>
+        </label>
+        <label class="ro-field">
+          <span>车型</span>
+          <select id="fl-filter-model" data-testid="railops-fleet-filter-model"></select>
+        </label>
+        <label class="ro-field">
+          <span>排序</span>
+          <select id="fl-sort" data-testid="railops-fleet-sort">
+            <option value="ageDesc">车龄从高到低</option>
+            <option value="remaining">剩余寿命从短到长</option>
+            <option value="line">按线路 / 车辆段</option>
+            <option value="id">按车号</option>
+            <option value="residualDesc">残值从高到低</option>
+          </select>
+        </label>
+        <button type="button" class="ro-reset" id="fl-reset" data-testid="railops-fleet-reset">重置筛选</button>
+        <button type="button" class="ro-export-btn fl-export" id="fl-export-csv" data-testid="railops-fleet-export-csv" title="导出当前筛选/排序后的车队明细为 CSV">导出明细 CSV</button>
+      </div>
+      <div class="fl-wrap fl-wrap-trains">
+        <table class="fl-table" id="fleet-trains-table" data-testid="railops-fleet-trains">
+          <thead><tr><th>车号</th><th>车型</th><th>编组 × 定员</th><th>配属</th><th>购置年月</th><th>车龄</th><th>设计寿命</th><th>剩余寿命</th><th>寿命状态</th><th>成本系数</th><th>残值</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="fl-rule" id="fleet-rule">
+        <b>维保口径（mod 侧只读推演）</b>：按 车龄 ÷ 设计寿命 分档——正常 &lt;50%、定期检修关注 ≥50%、临近寿命 ≥80%、超龄 &gt;100%（沿用宿主规则：超龄列车运营成本系数 ×1.25）。宿主未提供部件级检修记录，也未设车辆段容量上限；本页只把未配属线路的列车标注为「在库（闲置）」，不编造容量或回段时长；只读展示，不写回宿主存档、调度或车队。单列定员 = 配属列车平均定员（车型定员 × 编组），早高峰运能 = 宿主 lineInfo 早高峰各交路 capH 合计。
+      </div>
+    </section>
+  </main>
+
+  <footer class="ro-foot">
+    <span>只读看板：数据来自宿主当前车队 g.fleet.trains 与 CM.Fleet.lineInfo；不修改宿主任何状态。</span>
+    <span class="ro-foot-meta" id="ro-meta"></span>
+  </footer>
+</div>
+<script src="../export-core.js"></script>
+<script src="fleet-core.js"></script>
+<script src="fleet.js"></script>
+</body>
+</html>
