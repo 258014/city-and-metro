@@ -2810,6 +2810,9 @@
             P.needDir[k] = need;
             let f = P.freqDir[k] * 0.55 + need * 0.45;
             if (fp) { const per = 3600 / Math.max(60, rt.cycleSec); f = fp.manual ? Math.min(mc.fMax, Math.min(fp.manual[d][p], fp.avail[d]) * per) : Math.min(f, mc.fMax, fp.avail[d] * per); }
+            // 线路三态：停运 / 试运行 对客流模型等同不可用（f=0）；试运行的空车只在 agents 展示层按车队频率显示（见 Model.freqAt）
+            const lineSt = rt.line && rt.line.serviceStatus;
+            if (lineSt === 'closed' || lineSt === 'test') f = 0;
             P.freqDir[k] = f; if (nd === 1) { P.freqDir[k + 1] = f; P.needDir[k + 1] = need; }
           }
           P.freq[r] = nd === 2 ? (P.freqDir[2 * r] + P.freqDir[2 * r + 1]) / 2 : P.freqDir[2 * r];
@@ -3499,6 +3502,16 @@
   // dir：环线的方向（0 / 1，v2.5 两个方向的列车数可以不同）；不传时为两个方向的平均
   Model.prototype.freqAt = function (r, W, dir) {
     if (!this.net || !W.svc) return 0;
+    // 试运行线路：客流模型里 freq=0（不计客流与收入），但画面仍按配属车队空车试跑
+    const trt = this.net.C && this.net.C.routes && this.net.C.routes[r];
+    if (trt && trt.line && trt.line.serviceStatus === 'test') {
+      const pl = this.fleetOf(this.net), fp = pl && pl[r];
+      if (!fp) return 0;
+      const per1 = 3600 / Math.max(60, trt.cycleSec), d = dir != null ? dir : 0;
+      let n = fp.avail[d] || 0;
+      if (fp.manual && fp.manual[d] && fp.manual[d][W.p0] != null) n = Math.min(n, fp.manual[d][W.p0]);
+      return Math.max(0, Math.min((CFG.metro && CFG.metro.fMax) || 30, n * per1));
+    }
     const a = this.live.per[W.p0], b = this.live.per[W.p1];
     if (dir != null && a.freqDir && b.freqDir && a.freqDir.length === 2 * this.net.R) return a.freqDir[2 * r + dir] * W.w0 + b.freqDir[2 * r + dir] * W.w1;
     return a.freq[r] * W.w0 + b.freq[r] * W.w1;
@@ -3531,7 +3544,10 @@
         const rt = net.C.routes[r], fp = plan[r]; if (!fp) continue;
         const per1 = 3600 / Math.max(60, rt.cycleSec), nd = rt.loop ? 2 : 1;
         for (let d = 0; d < nd; d++) {
-          const k = 2 * r + d, f = fp.manual ? Math.min(mc.fMax, Math.min(fp.manual[d][p], fp.avail[d]) * per1) : Math.min(P.needDir[k] || P.freqDir[k] || Model.serviceFloor(rt, p), mc.fMax, fp.avail[d] * per1);
+          const k = 2 * r + d;
+          let f = fp.manual ? Math.min(mc.fMax, Math.min(fp.manual[d][p], fp.avail[d]) * per1) : Math.min(P.needDir[k] || P.freqDir[k] || Model.serviceFloor(rt, p), mc.fMax, fp.avail[d] * per1);
+          const lineSt = rt.line && rt.line.serviceStatus;
+          if (lineSt === 'closed' || lineSt === 'test') f = 0;
           if ((P.freqDir[k] > 0) !== (f > 0)) flipped = true;
           P.freqDir[k] = f; if (nd === 1) P.freqDir[k + 1] = f;
         }

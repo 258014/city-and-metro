@@ -45,6 +45,22 @@
     this.renderToolOpts && this.renderToolOpts();
     if (patch.name || patch.branchNames) this.rerenderPage(); else if (this.opsApp) this.opsApp.refresh();
   };
+  // 线路三态（借 CityRail SERVICE_STATUS 口径，宿主直改）：运营 / 试运行 / 停运
+  UI.prototype.setLineServiceStatus = function (lid, status) {
+    const g = this.g(); if (!g || !g.net.lines[lid]) return;
+    status = status === 'test' || status === 'closed' ? status : 'open';
+    const cur = g.net.lines[lid].serviceStatus || 'open';
+    if (cur === status) return;
+    patchDisplay(g, 'lines', lid, { serviceStatus: status });
+    // patchDisplay 只改 g.net / draft.net；编译网络里的 route.line 也要同步到同一状态
+    const cs = [g.compiled, g.model && g.model.net];
+    for (const C of cs) if (C && C.C && C.C.net && C.C.net.lines && C.C.net.lines[lid]) C.C.net.lines[lid].serviceStatus = status;
+    if (g.draft && g.draft.net && g.draft.net.lines[lid]) g.draft.net.lines[lid].serviceStatus = status;
+    if (g.model && g.model.applyFleet) g.model.applyFleet();
+    this.markUnsaved(); this.scheduleAutosave();
+    if (CM.Stats && CM.Stats.isOpen()) CM.Stats.redraw();
+    this.rerenderPage && this.rerenderPage();
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -836,6 +852,14 @@
     // 列车运营（v2.5）：车队、各交路分时段投入的列车、智能调度 / 手动
     if (g.net.lines[lid]) el.appendChild(this.pageTabs([['info', '概况', 'chart']].concat(g.fleet && CM.Fleet ? [['ops', '列车运营', 'train']] : [], [['build', '编辑', 'pencil']]), tab, function (t) { self._tab = self._tab || {}; self._tab.line = t; self.renderPage(false); }));
     if (tp.topo === 'invalid') el.appendChild(h('div', { class: 'callout bad' }, tp.reason));
+    if (g.net.lines[lid] && tp.topo !== 'invalid') {
+      const st = line.serviceStatus === 'test' || line.serviceStatus === 'closed' ? line.serviceStatus : 'open';
+      const stBtn = function (v, label, tip) { return h('button', { class: 'btn sm' + (st === v ? ' primary' : ''), type: 'button', title: tip, onclick: function () { self.setLineServiceStatus(lid, v); } }, label); };
+      el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', margin: '6px 0 4px' } },
+        h('span', { class: 'small muted' }, '线路状态'),
+        stBtn('open', '运营', '正常载客运营'), stBtn('test', '试运行', '空车试跑，不计客流与收入'), stBtn('closed', '停运', '线路暂停服务，客流与收入归零')));
+      if (st !== 'open') el.appendChild(h('div', { class: 'callout ' + (st === 'closed' ? 'bad' : 'warn'), style: { marginTop: '4px' } }, st === 'closed' ? '停运中：本线暂停服务，客流与收入归零。' : '试运行：列车空车试跑，不计客流与收入。'));
+    }
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }
     if (tab === 'info') {
       // 运营
