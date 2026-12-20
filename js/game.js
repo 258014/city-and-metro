@@ -12,6 +12,7 @@
     this.draft = null;
     this.events = [];
     this.history = [];
+    this.dailyHistory = [];
     this.netVersion = 0;
     this.opsVersion = 0;
     this.xferV = 1;
@@ -218,6 +219,7 @@
     this.econ.startMonth(this.clock.y, this.clock.m);
     this.tasks.monthly(this).forEach((o) => this.logTask(o));
     this.history = [];
+    this.dailyHistory = [];
     this.recordHistory();
     this.name = this.name.replace(/\d{4}$/, String(this.clock.y));
     this.logEvent({ tag: '自由建造', title: '从 ' + this.clock.y + ' 年开始规划', desc: CFG.START.y + '–' + (this.clock.y - 1) + ' 年的城市发展按历史资料与发展规则推演，开局时' + (this.mapInit && this.mapInit.metro ? '只有既有地铁' : '尚无地铁') + '。' });
@@ -397,6 +399,8 @@
       }
 
       if (committed) {
+        const dr = this._pendingDailyRecord; this._pendingDailyRecord = null;
+        if (dr) { if (!Array.isArray(this.dailyHistory)) this.dailyHistory = []; this.dailyHistory.push(dr); if (this.dailyHistory.length > 730) this.dailyHistory.shift(); }
         if (monthEnd && CM.Folks && this === CM.game) {
           try { CM.Folks.monthly(this); } catch (error) { console.warn('市民故事更新失败', error); }
         }
@@ -496,6 +500,8 @@
     this.econ.day(this.model.dailyFor(dt), this.compiled, this.clock.y, dt, CM.CityLink.dayIncome(this, dt), this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
     // 车站商业开发（TOD，v2.3）：广告与商铺租金，按当天客流逐日计入非票务收入；v2.5 起逐日扣除开发后的运营与维护成本
     if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); }
+    // 运营日报：先暂存，settleDay 确认整天/月初结算成功后才写入 dailyHistory（失败回滚不会留下脏记录）
+    this._pendingDailyRecord = this.buildDailyRecord(dt);
     this.clock.d++;
     this.rev++;
     if (this.clock.d > U.daysInMonth(this.clock.y, this.clock.m)) {
@@ -742,6 +748,46 @@
       trips: d.trips || 0, crowd: d.crowdShare || 0, ridersWk: dw.metro || 0, ridersWe: de.metro || 0, tm: CFG.TRAFFIC_MODEL,
     });
     if (this.history.length > 1200) this.history.shift();
+  };
+
+  // 运营日报（借用 CityRail DailyService 的"日粒度快照"思路，按 CM 口径重写）：
+  // 每个完整日结算成功后追加一条，记录当日客流/票款/成本/满意度/通勤与线路、车站排行；最多保留 730 天。
+  Game.prototype.buildDailyRecord = function (dt) {
+    try {
+      const d = this.model.dailyFor(dt) || {};
+      const free = this.econ.isFree();
+      const ld = this.econ.lastDay || {};
+      const sd = dt === 'we' ? this.model.stDailyWe : this.model.stDailyWk;
+      const C = this.compiled || {};
+      const rec = {
+        y: this.clock.y, m: this.clock.m, d: this.clock.d, dt: dt || '',
+        riders: Math.round(d.metro || 0), trips: Math.round(d.trips || 0), share: +(d.metroShare || 0).toFixed(4),
+        fare: free ? null : +(ld.fare || 0).toFixed(2), ops: free ? null : +(ld.ops || 0).toFixed(2),
+        net: free ? null : +((ld.fare || 0) - (ld.ops || 0)).toFixed(2),
+        sat: Math.round(this.econ.sat || 0), commute: +(d.commute || 0).toFixed(1), cong: +(d.cong || 0).toFixed(2),
+        coverage: +(d.coverage || 0).toFixed(4), crowd: +(d.crowdShare || 0).toFixed(4), carKm: Math.round(d.carKm || 0),
+        topLines: [], topStations: []
+      };
+      if (sd && sd.routeBoard && Array.isArray(C.routes) && C.routes.length) {
+        const byLine = new Map();
+        C.routes.forEach(function (rt, i) {
+          const lid = rt && rt.lineId; if (!lid) return;
+          let o = byLine.get(lid);
+          if (!o) { o = { name: (rt.line && rt.line.name) || rt.label || lid, color: (rt.line && rt.line.color) || rt.color || '', v: 0 }; byLine.set(lid, o); }
+          o.v += sd.routeBoard[i] || 0;
+        });
+        rec.topLines = Array.from(byLine.values()).filter(function (o) { return o.v > 0; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 6).map(function (o) { return { name: o.name, color: o.color, v: Math.round(o.v) }; });
+      }
+      if (sd && sd.inn && sd.out && sd.xfer && C.stations) {
+        const list = [];
+        for (let i = 0; i < C.stations.length; i++) {
+          const v = (sd.inn[i] || 0) + (sd.out[i] || 0) + (sd.xfer[i] || 0);
+          if (v > 0) list.push({ name: C.stations[i].name || '', v: Math.round(v) });
+        }
+        rec.topStations = list.sort(function (a, b) { return b.v - a.v; }).slice(0, 6);
+      }
+      return rec;
+    } catch (e) { console.warn('运营日报记录失败（不影响日结）', e); return null; }
   };
 
   // ---------------- 跳月 / 跳年 ----------------
@@ -1326,6 +1372,7 @@
       opsNote: this.opsNote || undefined,   // 地铁芯的过载提醒：持续月数与静默期（v2.5）
       events: this.events.slice(-300),
       history: this.history.slice(-1200),
+      dailyHistory: Array.isArray(this.dailyHistory) ? this.dailyHistory.slice(-730) : undefined,
       netGone: this.netGone || undefined,   // 成长回放：拆除与线路改归的历史，旧档可缺省
       xlNoted: this.xlNoted || undefined, cityReview: this.cityReview || undefined, foresight: this.foresight || undefined,
       digs: this.digs || undefined, finds: this.finds || undefined,
@@ -1432,7 +1479,7 @@
       g.opsNote = s.opsNote || null;
       g.bgBase = s.bgBase || null;
       g.trafficChangedYm = s.trafficChangedYm ?? null;
-      g.events = s.events || []; g.history = s.history || []; g.firedEvents = s.firedEvents || {};
+      g.events = s.events || []; g.history = s.history || []; g.dailyHistory = Array.isArray(s.dailyHistory) ? s.dailyHistory.slice(-730) : []; g.firedEvents = s.firedEvents || {};
       g.xlNoted = !!s.xlNoted; g.netGone = s.netGone || null; g.cityReview = s.cityReview || null; g.foresight = s.foresight || null; g.city.foresight = g.foresight;
       g.favs = { stations: (s.favs && s.favs.stations) || [], lines: (s.favs && s.favs.lines) || [], names: (s.favs && s.favs.names) || {} };
       g.mapInit = s.mapInit || null;

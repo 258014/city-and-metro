@@ -436,7 +436,7 @@
     "js/folks.js": "d52add65812bc67e05f08dd438d5f8cff96b9b34e15230f64b2e465c2b4ac437",
     "js/follow.js": "877b4e04504acbe516a02c0e48d850ff1a201806e0730d074631bbe0d303dbbb",
     "js/game-gpu.js": "977abd284b30f4abb1c52e04c56e4fcc7876598011384707f403243664666e77",
-    "js/game.js": "58d151bfe6c90b3c0445b5b36921695e8ec6dae55b3fc4335644b57d60cc5d3c",
+    "js/game.js": "005391240e9ad37b5de37961b03a5562152a43289b5e3187dcf4cc0e3975df8f",
     "js/geo-index.js": "cd7f318b869ef165152d52b393b055171dd7bf8a499a9e525dc52572e528227b",
     "js/geo.js": "93ca6e63456c5bc5f3d0ed40f179c427ff5d08a8a198da6cb3d3e9f856da5c82",
     "js/geo_bj.js": "f9bb80d0d19689f2f83de0a45eb1a895ef4c419f9bf2d5c8f63f6b392724fc87",
@@ -504,7 +504,7 @@
     "js/scenery.js": "baa3b8c6b05104a74943b86f18c53111eac724310f233445415076dac1b5bc20",
     "js/screens.js": "80c036cac2db2070e305a94b640621cd797d2298f0d93000c14ed63d50ea2c90",
     "js/settings.js": "d80463591fc92b5f3cc903076ecd1ab500894c1f0e832a66e59472ff53aac114",
-    "js/sim-stamp.js": "a8c7861be209272e5ef2c8c10d54165a768be61562f011e399a198878a41ef0e",
+    "js/sim-stamp.js": "3f6bdf6183f7dcf7180d6269eff292598ee86c21d2ca9d1aa295563d5e7d5068",
     "js/sim.js": "feef2f7f3280cc848f8826fd1c3f7a474f4357bf2d6fc40b6adee068fe8e2ea0",
     "js/simplan.js": "77a84e055763424667889f1617f6ee3abbbc6c83a38da6ee6aebc3a2bb2b34aa",
     "js/site-walks.js": "63b7710a8303b918fd232f883c77f9a8999f2a6334e8fa5c0757a95c84cd8702",
@@ -512,7 +512,7 @@
     "js/sketch.js": "1ba883772cc0e9876a438fffe356f7919af186dab3c40d6c08ccb0fddd6b6679",
     "js/sound.js": "773642e2c77b19dfdf39df346c63147f511bd05b10f422df912006318fd14fd5",
     "js/soundscape.js": "3a82c938944dc4267cf227b3918a90fbd2b4eabaef5ec89f7f21a9ab228bfff5",
-    "js/stats.js": "5aa07c0f4aae2be64ad3dedf1a451f219fa828f07f28f27b679f09a9ad6f0d4f",
+    "js/stats.js": "528efe94f99569be844c9c752356234232dae4e22b2056755a7b98aee265226f",
     "js/takeover.js": "7dfa94368e8ce45d43c4f915ce68ee878a3a0904534892c14558107100574035",
     "js/taskplans.js": "6470e3f5dcdbc0c77d3386299e47b577a95016b15bf1f0a2f780877160dd96f7",
     "js/terminals.js": "f7fee3ab04758c1a42c5f4cac09bed3f52a3893660156f0be52b2d33e04dd898",
@@ -570,7 +570,7 @@
     "mods/railops/board/traffic/traffic-core.js": "3348a271be7569cd761ddd99e49ada3fb317660c3427bd6008fb1135559cf126",
     "mods/railops/board/traffic/traffic.css": "527b542069edaaf5774c80a2d84275714f0015baa7ad7da2fd0e6d009cea6290",
     "mods/railops/board/traffic/traffic.js": "705a728aae95b9c1460b86e425169777d24b066f4798ecb83565ea5dabc22557",
-    "mods/railops/mod.css": "2637fdd9598f3d61bd5579632546d329daa787540b1118d502206703e990d8fd",
-    "mods/railops/mod.js": "c37709bc975992457d3112f559b6068b95aba2e8dc861484dd8de1c53361c144"
+    "mods/railops/mod.css": "1212c61d3bcef2d77e9925e4843a2805dbf0dbafd9810f5061f95f3c63331a8b",
+    "mods/railops/mod.js": "9a3f4fd1f8dbec082a9ef37bb459be7e1a0ab8632c75b42d87c6aa0df0547d3c"
   }
 }

@@ -9,8 +9,9 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
+  let dailyRange = 30;   // 运营日报：近 N 天
 
   function pal() { return AX.enabled() ? AX.palette() : PALETTE[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']; }
   function game() { return ui && ui.g ? ui.g() : CM.game; }
@@ -692,12 +693,59 @@
       })));
     }
   }
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- 运营日报（v3.5 借用 CityRail DailyService 的日粒度快照思路，按 CM 口径重写） ----------
+  function pageDaily(g, el) {
+    const P = pal(), all = Array.isArray(g.dailyHistory) ? g.dailyHistory : [];
+    if (!all.length) {
+      el.appendChild(h('div', { class: 'chart-grid' }, hbarChart({ title: '运营日报', sub: '每天 24:00 日结成功后自动记录一条', icon: 'calYear', items: [], fmt: function (v) { return U.fmtPeople(v); }, empty: '还没有已结算的完整日。点底部播放键让时间走过一天（到 24:00 日结），这里就会出现日报。' })));
+      return;
+    }
+    const H = all.slice(-dailyRange), cur = H[H.length - 1], prev = H.length > 1 ? H[H.length - 2] : null, free = g.econ.isFree();
+    const dayLab = function (r) { return r.y + '年' + r.m + '月' + r.d + '日' + (r.dt === 'we' ? ' · 周末' : ' · 工作日'); };
+    const dlt = function (key, better, fmt) {
+      if (!prev || cur[key] == null || prev[key] == null) return null;
+      const dv = cur[key] - prev[key]; if (Math.abs(dv) < 1e-9) return { text: '与前一日持平', cls: 'muted' };
+      const good = better === 'up' ? dv > 0 : dv < 0;
+      return { text: '较前一日 ' + (dv > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(dv)), cls: good ? 'good' : 'bad' };
+    };
+    const grid = h('div', { class: 'kpi-grid' });
+    grid.append(
+      kpi({ icon: 'train', badge: 'b-teal', label: '地铁日客运量', value: U.fmtPeople(cur.riders), unit: '人次', vals: pick(H, 'riders'), delta: dlt('riders', 'up', function (v) { return U.fmtPeople(Math.round(v)); }) }),
+      kpi({ icon: 'metro', badge: 'b-blue', label: '地铁分担率', value: U.fmtPct(cur.share, 1), vals: pick(H, 'share'), delta: dlt('share', 'up', function (v) { return (v * 100).toFixed(1) + ' 个百分点'; }) }),
+      kpi({ icon: 'timer', badge: 'b-orange', label: '平均通勤', value: cur.commute == null ? '—' : cur.commute.toFixed(1), unit: '分钟', vals: pick(H, 'commute'), delta: dlt('commute', 'down', function (v) { return v.toFixed(1) + ' 分钟'; }) }),
+      kpi({ icon: cur.sat >= 60 ? 'smile' : (cur.sat >= 40 ? 'meh' : 'frown'), badge: cur.sat >= 60 ? 'b-green' : (cur.sat >= 40 ? 'b-orange' : 'b-red'), label: '市民满意度', value: String(Math.round(cur.sat)), unit: '/ 100', vals: pick(H, 'sat') }),
+      free ? kpi({ icon: 'station', badge: 'b-slate', label: '地铁覆盖率', value: U.fmtPct(cur.coverage, 0), vals: pick(H, 'coverage') })
+           : kpi({ icon: 'coin', badge: 'b-gold', label: '当日票款', value: U.fmtMoney(cur.fare || 0), vals: pick(H, 'fare'), delta: dlt('fare', 'up', function (v) { return U.fmtMoney(v); }) }),
+      free ? kpi({ icon: 'traffic', badge: 'b-slate', label: '道路拥堵指数', value: cur.cong == null ? '—' : cur.cong.toFixed(2), vals: pick(H, 'cong') })
+           : kpi({ icon: 'coin', badge: 'b-orange', label: '当日经营净额', value: (cur.net >= 0 ? '+' : '−') + U.fmtMoney(Math.abs(cur.net || 0)), vals: pick(H, 'net'), delta: dlt('net', 'up', function (v) { return U.fmtMoney(Math.abs(v)); }) })
+    );
+    el.appendChild(grid);
+    el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '4px 0 2px', alignItems: 'center' } },
+      ...[7, 30, 90].map(function (n) { return h('button', { class: 'btn sm' + (dailyRange === n ? ' primary' : ''), type: 'button', onclick: function () { dailyRange = n; renderBody(g, true, true); } }, '近 ' + n + ' 天'); }),
+      h('span', { class: 'tiny muted' }, '最近一日：' + dayLab(cur) + ' · 共 ' + all.length + ' 天记录')));
+    const xs = H.map(function (r) { return (r.m < 10 ? '0' : '') + r.m + '/' + (r.d < 10 ? '0' : '') + r.d; });
+    const tips = H.map(function (r) { return r.y + '年' + r.m + '月' + r.d + '日' + (r.dt === 'we' ? ' · 周末' : ' · 工作日'); });
+    const cg = h('div', { class: 'chart-grid' });
+    cg.append(
+      lineChart({ title: '近 ' + H.length + ' 天 · 地铁日客运量', sub: '每天 24:00 日结后的当日模拟结果（按当日类型：工作日/周末）', labels: H, xs: xs, tips: tips, series: [{ name: '地铁日客运量', color: P[0], vals: pick(H, 'riders') }], fmt: peopleFmt, axisFmt: axisPeople, area: true, int: true, icon: 'train' }),
+      lineChart({ title: '近 ' + H.length + ' 天 · 票款与运营成本', sub: free ? '自由建造模式不记账' : '当日结算：票款 / 运营成本（与月账同单位）', labels: H, xs: xs, tips: tips, series: [{ name: '票款', color: P[2], vals: pick(H, 'fare') }, { name: '运营成本', color: P[1], vals: pick(H, 'ops') }], fmt: fm, axisFmt: axisYi, icon: 'wallet', empty: free ? '自由建造模式不记账。' : '至少需要两天的记录。' })
+    );
+    el.appendChild(cg);
+    const hb = h('div', { class: 'chart-grid' });
+    hb.append(
+      hbarChart({ title: '最近一日 · 线路客运量', sub: dayLab(cur) + ' · 上车人次', icon: 'route', items: (cur.topLines || []).map(function (x) { return { name: x.name, v: x.v, color: x.color || P[0] }; }), fmt: function (v) { return U.fmtPeople(v); }, empty: '当日暂无线路客流数据。' }),
+      hbarChart({ title: '最近一日 · 客流最高车站', sub: '进站 + 出站 + 换乘', icon: 'station', items: (cur.topStations || []).map(function (x) { return { name: x.name, v: x.v, color: P[0] }; }), fmt: function (v) { return U.fmtPeople(v); }, empty: '当日暂无车站客流数据。' })
+    );
+    el.appendChild(hb);
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
     traits: '特色来自这座城市的真实情况；数值是游戏设定，不代表真实数据。',
     econ: '每年 1 月结算上一年；参考数据为全国或地区口径。',
+    daily: '每天 24:00 日结成功后记录一条（客流为当日模拟结果，票款/运营成本为当日结算值；自由建造模式不记账）；最多保留 730 天。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
@@ -770,6 +818,7 @@
     if (tab === 'traits') return 'tr|' + g.clock.y + '-' + g.clock.m + '|' + (g.foresight ? Object.keys(g.foresight).length : 0) + '|' + g.netVersion + '|' + (g.finds ? g.finds.length : 0) + '|' + th;
     if (tab === 'review') return 'rev|' + (g.cityReview ? g.cityReview.when + '|' + (g.cityReview.thumb ? 1 : 0) : 0) + '|' + th;
     if (tab === 'econ') return 'ec|' + g.clock.y + '-' + g.clock.m + '|' + (g.macro ? g.macro.rec.length + '|' + g.macro.gv : '') + '|' + th;
+    if (tab === 'daily') return 'dl|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.dailyHistory ? g.dailyHistory.length : 0) + '|' + dailyRange + '|' + th;
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
   function redrawCharts() { for (const d of charts) d(); }
