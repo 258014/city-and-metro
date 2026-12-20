@@ -206,6 +206,15 @@
   .ro-overlay .ro-close { height: 26px; }
   #railopsFab.ro-fab { height: 32px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); font-size: 12px; }
 }
+/* 窄屏（手机竖屏等）：标题 + 返回城市 占第一行；页签单独一行并可横向滑动，
+   避免六个页签把「返回城市」按钮挤出视口导致无法返回。 */
+@media (max-width: 760px) {
+  .ro-overlay .ro-panel-head { flex-wrap: wrap; row-gap: 5px; column-gap: 8px; }
+  .ro-overlay .ro-panel-title { order: 1; flex: 1 1 auto; min-width: 0; }
+  .ro-overlay .ro-close { order: 2; flex: none; margin-left: auto; height: 32px; padding: 0 10px; white-space: nowrap; }
+  .ro-overlay .ro-tabs { order: 3; flex: 0 0 100%; width: 100%; max-width: 100%; box-sizing: border-box; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #railopsFab.ro-fab { transition: none; }
 }
