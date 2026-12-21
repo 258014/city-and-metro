@@ -9,11 +9,12 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
   let tdRoute = '', tdPer = 0, tdDir = 0;   // 客流诊断：线路交路索引 / 时段 / 方向
+  let thRoute = '';   // 实测运行图：所选交路索引
 
   function pal() { return AX.enabled() ? AX.palette() : PALETTE[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']; }
   function game() { return ui && ui.g ? ui.g() : CM.game; }
@@ -889,7 +890,69 @@
     el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, '站厅瓶颈（按综合利用率·前 15 站）'), h('div', { class: 'tbl-wrap' }, stTbl), h('div', { class: 'note' }, '数据：宿主 stDailyWk（工作日常态日汇总）；综合利用率取 进出站 / 换乘 / 站台 三项里最紧的一项（CM.Model.stRatio / stBottleneck）；利用率分档为宿主展示口径，>80% 标黄、≥100% 标红。'))));
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- F2 实测运行图：从 CM.TrainHistory（真实列车 1.5s 采样）绘制 时间×站序 散点连线 ----------
+  function pageActualMap(g, el) {
+    const TH = CM.TrainHistory, C = g.model && g.model.net && g.model.net.C;
+    const samples = TH && TH.samples ? TH.samples() : [];
+    const box = h('div', { class: 'chart-card' });
+    if (!C || !C.routes || samples.length < 2) {
+      box.appendChild(h('h3', null, '实测运行图（来自真实运行列车）'));
+      box.appendChild(h('div', { class: 'note' }, '还没有足够的运行采样。点底部播放键让城市运行几秒（采样每 1.5 秒一次，至少 2 条样本才会绘图）；只记录本次会话内存，不写存档。'));
+      el.appendChild(h('div', { class: 'chart-grid' }, box));
+      return;
+    }
+    const present = new Set(); samples.forEach(function (s) { s.trains.forEach(function (tr) { present.add(tr[1]); }); });
+    const routeIdxs = Array.from(present).filter(function (i) { return C.routes[i]; });
+    if (!routeIdxs.length) { box.appendChild(h('div', { class: 'note' }, '采样里还没有可用交路。')); el.appendChild(h('div', { class: 'chart-grid' }, box)); return; }
+    let ri = +thRoute; if (routeIdxs.indexOf(ri) < 0) { ri = routeIdxs[0]; thRoute = String(ri); }
+    const rt = C.routes[ri], n = Math.max(2, rt.stIdx ? rt.stIdx.length : 2);
+    const sel = h('select', { 'data-testid': 'th-route', onchange: function (e) { thRoute = e.target.value; renderBody(g, true, true); } }, routeIdxs.map(function (i) { const r = C.routes[i], ln = (r.line && r.line.name) || r.label || ('交路 ' + i); return h('option', { value: String(i), selected: i === ri }, ln + (r.label && r.line && r.label !== r.line.name ? ' · ' + r.label : '')); }));
+    box.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '6px' } }, h('b', null, '实测运行图'), h('span', { class: 'tiny muted' }, '线路 / 交路'), sel, h('span', { class: 'tiny muted' }, '样本 ' + samples.length + ' 条')));
+    const W = 900, H = 340, pl = 56, pr = 14, pt = 12, pb = 28;
+    const t0 = samples[0].absMin, t1 = samples[samples.length - 1].absMin;
+    const cv = h('canvas', { width: W, height: H, 'data-testid': 'th-chart', style: { width: '100%', height: 'auto', display: 'block' } });
+    box.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#c8d6e5'; ctx.fillStyle = '#5a7188'; ctx.font = '11px system-ui,sans-serif';
+    ctx.beginPath(); ctx.moveTo(pl, pt); ctx.lineTo(pl, H - pb); ctx.lineTo(W - pr, H - pb); ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const y = pt + (1 - i / (n - 1)) * (H - pt - pb);
+      ctx.strokeStyle = i === 0 || i === n - 1 ? '#c8d6e5' : '#eef3f8';
+      ctx.beginPath(); ctx.moveTo(pl, y); ctx.lineTo(W - pr, y); ctx.stroke();
+      if (n <= 14 || i % Math.ceil(n / 10) === 0) { let nm = ''; try { nm = (C.stations[rt.stIdx[i]] || {}).name || ''; } catch (e) {} ctx.fillStyle = '#5a7188'; ctx.fillText(nm.slice(0, 8), 4, y + 4); }
+    }
+    for (let k = 0; k <= 6; k++) { const x = pl + (W - pl - pr) * k / 6; const v = t0 + (t1 - t0) * k / 6; const mm = Math.round(((v % 1440) + 1440) % 1440); ctx.fillStyle = '#5a7188'; ctx.fillText((mm < 10 ? '0' : '') + Math.floor(mm / 60) + ':' + (mm % 60 < 10 ? '0' : '') + (mm % 60), x - 16, H - 8); }
+    const lineCol = (((g.net.lines[rt.lineId] || {}).color) || rt.color || '#2f6fa8');
+    const lastPt = {};
+    for (const s of samples) {
+      const x = pl + (s.absMin - t0) / Math.max(1e-6, t1 - t0) * (W - pl - pr);
+      for (const tr of s.trains) {
+        if (tr[1] !== ri) continue;
+        const k = tr[2], rev = tr[3], st = tr[4], prog = tr[5];
+        let posFrac = rev ? (n - 1) - (k + prog) : (k + prog);
+        posFrac = Math.max(0, Math.min(n - 1, posFrac));
+        const y = pt + (1 - posFrac / (n - 1)) * (H - pt - pb);
+        const id = tr[0], key = String(id);
+        ctx.fillStyle = lineCol;
+        if (lastPt[key]) { ctx.strokeStyle = lineCol; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(lastPt[key][0], lastPt[key][1]); ctx.lineTo(x, y); ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
+        lastPt[key] = [x, y];
+      }
+    }
+    const ids = Object.keys(lastPt).length;
+    box.appendChild(h('div', { class: 'note' }, '实测：来自宿主 CM.agents 正在仿真的列车（每 1.5 秒采样，仅本会话内存，不写存档）；横轴=时间，纵轴=沿「' + ((rt.line && rt.line.name) || rt.label || '') + '」的站序位置（自下而上）。已采 ' + samples.length + ' 条样本 · 覆盖 ' + U.fmtNum(Math.max(0, t1 - t0), 1) + ' 模拟分钟 · ' + ids + ' 列车有轨迹（当前交路 ' + n + ' 站）。'));
+    el.appendChild(h('div', { class: 'chart-grid' }, box));
+    // 最新快照简表
+    const last = samples[samples.length - 1];
+    const list = last.trains.filter(function (tr) { return tr[1] === ri; });
+    const stName = function (k) { try { return (C.stations[rt.stIdx[k]] || {}).name || ''; } catch (e) { return ''; } };
+    const snap = h('div', { class: 'note' }, list.length ? ('最新样本：' + list.length + ' 列在线 — ' + list.slice(0, 12).map(function (tr) { return '#' + tr[0] + ' ' + (tr[4] === 2 ? '候发' : (tr[4] === 1 ? '停靠 ' : '区间 ')) + stName(tr[2]) + (tr[4] === 0 ? '→' + stName(tr[2] + 1) : ''); }).join(' · ')) : '最新样本该交路暂无在线列车。');
+    el.appendChild(snap);
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
@@ -898,6 +961,7 @@
     daily: '每天 24:00 日结成功后记录一条（客流为当日模拟结果，票款/运营成本为当日结算值；自由建造模式不记账）；最多保留 730 天。',
     compare: '基于当前线网的只读出行查询（Journey.plan）：时段影响班次与候车；方案为模型估算，不代表某个真实乘客的路径，不写存档。',
     trafficDiag: '只读诊断：断面 = 宿主 model.live.per[时段].load ÷ (方向频率 × 单列定员)；OD 为「小区→步行范围内最近站」聚合口径（非精确站间 OD）；站厅瓶颈取 stDailyWk 工作日常态日 + stRatio/stBottleneck，利用率分档为展示口径。',
+    actualMap: '实测运行图：来自宿主 CM.agents 真实运行列车的 1.5 秒采样（仅本页会话内存，不写存档）；横轴时间，纵轴沿所选交路的站序位置；只记录本次打开城市后的运行片段，暂停/重开/切城会中断或清空。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
@@ -974,6 +1038,7 @@
     if (tab === 'daily') return 'dl|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.dailyHistory ? g.dailyHistory.length : 0) + '|' + dailyRange + '|' + th;
     if (tab === 'compare') return 'cmp|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.netVersion + '|' + (g.model ? g.model.version : 0) + '|' + cmpA + '|' + cmpB + '|' + cmpPer + '|' + th;
     if (tab === 'trafficDiag') return 'td|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model ? g.model.version : 0) + '|' + g.netVersion + '|' + tdRoute + '|' + tdPer + '|' + tdDir + '|' + (g.model.dailyStale ? 0 : 1) + '|' + th;
+    if (tab === 'actualMap') return 'thm|' + g.netVersion + '|' + thRoute + '|' + (CM.TrainHistory ? CM.TrainHistory.count() : 0) + '|' + th;
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
   function redrawCharts() { for (const d of charts) d(); }
