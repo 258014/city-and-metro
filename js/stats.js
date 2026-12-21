@@ -814,6 +814,7 @@
       tabBtns[t[0]] = b; tabs.appendChild(b);
     }
     const head = h('div', { class: 'stats-head' }, h('span', { class: 'badge b-blue' }, CM.icon('chart')), h('h2', null, '城市统计'), tabs, h('div', { class: 'grow' }),
+      h('button', { class: 'btn sm', type: 'button', 'data-testid': 'stats-export-csv', title: '导出当前页 CSV', onclick: function () { exportCsv(); } }, '导出 CSV'),
       h('button', { class: 'hbtn', 'data-tip': '关闭', 'data-key': 'Esc', onclick: function () { Stats.close(); } }, CM.icon('close')));
     body = h('div', { class: 'stats-body' });
     win = h('div', { class: 'stats-win', onclick: function (e) { e.stopPropagation(); } }, head, body);
@@ -889,12 +890,77 @@
   }, true);
   function refresh(swap) { const g = game(); if (g && isOpen) renderBody(g, !!swap, false); }
 
+  // ---------- 导出当前页 CSV（#F5 导出中心） ----------
+  function exportCsv() {
+    const g = game(); if (!g) return;
+    const E = CM.Export; if (!E) { ui && ui.toast && ui.toast('导出组件未加载', 'bad'); return; }
+    const pad2 = function (n) { n = Number(n) || 0; return n < 10 ? '0' + n : '' + n; };
+    let rows = [], name = '城市与地铁-' + tab, emptyMsg = '当前页没有可导出的数据';
+    if (tab === 'daily') {
+      const all = Array.isArray(g.dailyHistory) ? g.dailyHistory : [];
+      if (!all.length) { ui && ui.toast && ui.toast('还没有已结算的完整日，先日结一天再导出', 'warn'); return; }
+      const H = all.slice(-dailyRange);
+      rows.push(['日期', '日类型', '地铁日客运量(人次)', '总出行(人次)', '地铁分担率', '票款(万元)', '运营成本(万元)', '经营净额(万元)', '满意度', '平均通勤(分)', '道路拥堵指数', '地铁覆盖率', '拥挤客公里占比', '车公里', '线路客运量排行', '客流最高车站排行']);
+      for (const r of H) rows.push([
+        r.y + '-' + pad2(r.m) + '-' + pad2(r.d), r.dt === 'we' ? '周末' : '工作日', r.riders, r.trips, r.share,
+        r.fare == null ? '' : r.fare, r.ops == null ? '' : r.ops, r.net == null ? '' : r.net, r.sat, r.commute, r.cong, r.coverage, r.crowd, r.carKm,
+        (r.topLines || []).map(function (x) { return x.name + ':' + x.v; }).join(' / '), (r.topStations || []).map(function (x) { return x.name + ':' + x.v; }).join(' / ')
+      ]);
+      name = '城市与地铁-运营日报';
+    } else if (tab === 'compare') {
+      const C = g.model && g.model.net && g.model.net.C, list = (C && C.stations) || [], J = CM.Journey;
+      if (!J || list.length < 2 || !list[+cmpA] || !list[+cmpB] || cmpA === cmpB) { ui && ui.toast && ui.toast('换乘对比还没有有效的 A/B 两站', 'warn'); return; }
+      const a = list[+cmpA], b = list[+cmpB]; let out = null;
+      try { out = J.plan(g, { x: a.x, y: a.y }, { x: b.x, y: b.y }, { per: cmpPer }); } catch (e) { out = null; }
+      if (!out || out.ok === false || !out.car) { ui && ui.toast && ui.toast('出行数据尚未就绪，暂时不能导出', 'warn'); return; }
+      const m = out.metro, perLabel = ['早高峰', '平峰', '晚高峰', '夜间'][cmpPer] || '';
+      rows.push(['项目', '值']);
+      rows.push(['起点 A', a.name || '']); rows.push(['终点 B', b.name || '']); rows.push(['时段', perLabel]); rows.push(['直线距离(km)', out.km]);
+      if (out.share != null) rows.push(['估算地铁分担', out.share]);
+      if (m) {
+        rows.push(['地铁-合计(分)', m.min]); rows.push(['地铁-换乘次数', Math.max(0, m.xfers)]); rows.push(['地铁-票价(元)', m.fare]); rows.push(['地铁-步行(分)', m.walk]); rows.push(['地铁-候车(分)', m.wait]); rows.push(['地铁-乘车(分)', m.ride]); rows.push(['地铁-换乘(分)', m.xfer]); rows.push(['地铁-其他(分)', m.delay]);
+        for (const l of (m.legs || [])) {
+          if (l.k === 'ride') rows.push(['行程-乘车', (l.label || '') + ' ' + (l.from || '') + '→' + (l.to || '') + ' ' + l.min + '分 ' + l.stops + '站 ' + l.km + 'km']);
+          else if (l.k === 'wait') rows.push(['行程-候车', (l.st || '') + ' ' + l.min + '分 ' + (l.label || '')]);
+          else if (l.k === 'xfer') rows.push(['行程-换乘', (l.st || '') + (l.to ? '→' + l.to : '') + ' ' + l.min + '分 ' + (l.label || '')]);
+          else if (l.k === 'walk') rows.push(['行程-步行', (l.to ? '到 ' + l.to + ' ' : '') + l.min + '分']);
+          else if (l.k === 'delay') rows.push(['行程-额外耗时', (l.label || '') + ' ' + l.min + '分']);
+        }
+      } else rows.push(['地铁', out.why || '无方案']);
+      if (out.car) { rows.push(['开车(分)', out.car.min]); rows.push(['开车-里程(km)', out.car.km]); rows.push(['开车-成本(元)', out.car.cost]); }
+      if (out.bus) { rows.push(['公交(分)', out.bus.min]); rows.push(['公交-名称', out.bus.name || '']); }
+      if (out.walk) rows.push(['步行(分)', out.walk.min]);
+      name = '城市与地铁-换乘对比';
+    } else if (tab === 'finance' || tab === 'econ') {
+      const E2 = g.econ || {}; const led = Array.isArray(E2.ledger) ? E2.ledger.slice() : [];
+      if (E2.cur) led.push(E2.cur);
+      if (E2.isFree && E2.isFree()) { ui && ui.toast && ui.toast('自由建造模式没有月账可导出', 'warn'); return; }
+      if (!led.length) { ui && ui.toast && ui.toast('还没有月账记录', 'warn'); return; }
+      rows.push(['年', '月', '票款(万元)', '财政拨款', '商业开发', '其他收入(奖励+合同+售车)', '运营成本', '商业运营维护', '建设支出', '月末资金', '进行中']);
+      for (const r of led) rows.push([r.y, r.m, r.fare || 0, r.grant || 0, r.commerce || 0, (r.reward || 0) + (r.ppp || 0) + (r.fleetSale || 0), r.ops || 0, r.todCost || 0, r.build || 0, r.funds == null ? '' : r.funds, r.closed ? '' : '进行中']);
+      name = '城市与地铁-月账';
+    } else {
+      const H = Array.isArray(g.history) ? g.history : [];
+      if (!H.length) { ui && ui.toast && ui.toast('还没有月度历史可导出', 'warn'); return; }
+      rows.push(['年', '月', '人口', '岗位', '地铁分担率', '道路拥堵指数', '平均通勤(分)', '地铁日客运量', '市民满意度', '可用资金', '地铁覆盖率', '车站数', '总出行', '拥挤占比']);
+      for (const r of H) rows.push([r.y, r.m, r.pop, r.jobs, r.share, r.cong, r.commute, r.riders, r.sat, r.funds == null ? '' : r.funds, r.coverage, r.stations, r.trips, r.crowd]);
+      name = '城市与地铁-月度历史';
+    }
+    if (!rows.length) { ui && ui.toast && ui.toast(emptyMsg, 'warn'); return; }
+    try {
+      const csv = E.toCsv(rows);
+      E.download(E.fileName(name, 'csv'), csv, 'text/csv;charset=utf-8');
+      ui && ui.toast && ui.toast('已导出 ' + name + '.csv（' + (rows.length - 1) + ' 行）', 'good');
+    } catch (err) { ui && ui.toast && ui.toast('导出失败：' + ((err && err.message) || err), 'bad'); }
+  }
+
   const Stats = {
     open: function (u, t) { ui = u; if (t) { tab = t; if (t === 'milestones') msAt = null; } isOpen = true; ui.statsEl.classList.remove('hidden'); build(); render(); },
     close: function () { if (!isOpen) return; closeFind(); isOpen = false; if (ui) { ui.statsEl.classList.add('hidden'); CM.Sound && CM.Sound.play('close'); } },
     isOpen: function () { return isOpen; },
     redraw: function () { if (isOpen) render(); },
     tick: function () { const g = game(); if (!isOpen || !g) return; if (signature(g) !== sig) renderBody(g, false, true); },
+    exportCsv: exportCsv,
   };
   CM.Stats = Stats;
 })(window.CM);
