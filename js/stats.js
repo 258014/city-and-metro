@@ -15,6 +15,7 @@
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
   let tdRoute = '', tdPer = 0, tdDir = 0;   // 客流诊断：线路交路索引 / 时段 / 方向
   let thRoute = '';   // 实测运行图：所选交路索引
+  let finLedgerRange = '12';   // F8 月账：'12' 近12月 / 'all' 全部
 
   function pal() { return AX.enabled() ? AX.palette() : PALETTE[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']; }
   function game() { return ui && ui.g ? ui.g() : CM.game; }
@@ -327,6 +328,31 @@
 
   function pageFinance(g, el) {
     const P = pal(), E = g.econ;
+    // F8 收支月账增强：近12月/全部切换 + 收入构成占比条 + 当月进行中 + 月账表
+    (function () {
+      const allLed = Array.isArray(E.ledger) ? E.ledger : [];
+      const viewLed = finLedgerRange === 'all' ? allLed : allLed.slice(-12);
+      const incOf = function (r) { return { fare: r.fare || 0, grant: r.grant || 0, commerce: r.commerce || 0, other: (r.reward || 0) + (r.ppp || 0) + (r.fleetSale || 0) }; };
+      const sums = { fare: 0, grant: 0, commerce: 0, other: 0 }; for (const r of viewLed) { const x = incOf(r); sums.fare += x.fare; sums.grant += x.grant; sums.commerce += x.commerce; sums.other += x.other; }
+      const totInc = sums.fare + sums.grant + sums.commerce + sums.other;
+      const pct = function (v) { return totInc > 0 ? v / totInc : 0; };
+      const f8 = h('div', { class: 'chart-card', 'data-testid': 'fin-ledger-block' });
+      f8.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '4px' } },
+        h('b', null, '月度账本'),
+        h('button', { class: 'btn sm' + (finLedgerRange !== 'all' ? ' primary' : ''), type: 'button', 'data-testid': 'fin-range-12', onclick: function () { finLedgerRange = '12'; renderBody(g, true, true); } }, '近 12 月'),
+        h('button', { class: 'btn sm' + (finLedgerRange === 'all' ? ' primary' : ''), type: 'button', 'data-testid': 'fin-range-all', onclick: function () { finLedgerRange = 'all'; renderBody(g, true, true); } }, '全部（' + allLed.length + ' 月）'),
+        h('span', { class: 'tiny muted' }, '收入构成（' + viewLed.length + ' 个月合计 ' + U.fmtNum(totInc, 1) + ' 万元）')));
+      const bar = h('div', { style: { display: 'flex', height: '12px', borderRadius: '6px', overflow: 'hidden', background: '#eef3f8', margin: '4px 0 4px' } });
+      [['票款', sums.fare, P[0]], ['财政拨款', sums.grant, P[3]], ['商业开发', sums.commerce, P[4] || P[2]], ['其他收入', sums.other, P[7] || P[1]]].forEach(function (x) { if (x[1] > 0) bar.appendChild(h('div', { style: { width: (pct(x[1]) * 100).toFixed(1) + '%', background: x[2] }, title: x[0] + ' ' + U.fmtPct(pct(x[1]), 1) })); });
+      f8.appendChild(bar);
+      f8.appendChild(h('div', { class: 'tiny muted' }, '票款 ' + U.fmtPct(pct(sums.fare), 1) + ' · 财政拨款 ' + U.fmtPct(pct(sums.grant), 1) + ' · 商业开发 ' + U.fmtPct(pct(sums.commerce), 1) + ' · 其他收入 ' + U.fmtPct(pct(sums.other), 1)));
+      const ft = h('table', { class: 'tbl fo-tbl', 'data-testid': 'fin-ledger-table' }, h('tr', null, ['月份', '票款', '财政拨款', '商业开发', '其他收入', '运营成本', '商业维护', '经营净额', '建设支出', '月末资金'].map(function (x) { return h('th', null, x); })));
+      const mkRow = function (r, cur) { const x = incOf(r); const net = (x.fare + x.grant + x.commerce + x.other) - (r.ops || 0) - (r.todCost || 0); return h('tr', null, h('td', null, r.y + '-' + (r.m < 10 ? '0' : '') + r.m + (cur ? '（进行中）' : '')), h('td', null, U.fmtNum(x.fare, 0)), h('td', null, U.fmtNum(x.grant, 0)), h('td', null, U.fmtNum(x.commerce, 0)), h('td', null, U.fmtNum(x.other, 0)), h('td', null, U.fmtNum(r.ops || 0, 0)), h('td', null, U.fmtNum(r.todCost || 0, 0)), h('td', { class: net < 0 ? 'bad' : '' }, U.fmtNum(net, 0)), h('td', null, U.fmtNum(r.build || 0, 0)), h('td', null, U.fmtNum(r.funds || 0, 0))); };
+      if (E.cur) ft.appendChild(mkRow(E.cur, true));
+      viewLed.slice().reverse().forEach(function (r) { ft.appendChild(mkRow(r, false)); });
+      f8.appendChild(h('div', { class: 'tbl-wrap' }, ft));
+      el.appendChild(h('div', { class: 'chart-grid' }, f8));
+    })();
     const H = timeline(g);
     let rows = E.ledger.map(function (r) { return { lab: r.y + '年' + r.m + '月', x: (r.y % 100 < 10 ? '0' : '') + r.y % 100 + '.' + r.m, r: r }; });
     if (E.ledger.length > 36) {
