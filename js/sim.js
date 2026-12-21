@@ -2813,6 +2813,25 @@
             // 线路三态：停运 / 试运行 对客流模型等同不可用（f=0）；试运行的空车只在 agents 展示层按车队频率显示（见 Model.freqAt）
             const lineSt = rt.line && rt.line.serviceStatus;
             if (lineSt === 'closed' || lineSt === 'test') f = 0;
+            // 备用车（v3.8）：需求频率超过常备列车能提供的频率时，自动从车辆段闲置列车中最多投入 standbyTrains 列
+            if (fp && f > 0) {
+              const sbMax = Math.min(4, Math.max(0, Math.round(Number(rt.line && rt.line.standbyTrains) || 0)));
+              if (sbMax > 0) {
+                const per2 = 3600 / Math.max(60, rt.cycleSec), have = fp.avail[d] || 0;
+                const needU = Math.ceil((need - have * per2) / per2 - 1e-6);
+                if (needU > 0) {
+                  let fit = 0; const gf = CM.game && CM.game.fleet, F = CM.Fleet || {};
+                  if (gf && Array.isArray(gf.trains) && F.model && F.sysOk) for (let ti = 0; ti < gf.trains.length; ti++) {
+                    const t = gf.trains[ti]; if (t.line || t.cars > rt.cars) continue;
+                    const md = F.model(t.model); if (!md || !F.sysOk(CM.game.mapId, md, rt.sys)) continue;
+                    if (rt.kmh > 80 && md.kmh < rt.kmh) continue;
+                    fit++;
+                  }
+                  const add = Math.min(sbMax, needU, fit);
+                  if (add > 0) f = Math.max(f, Math.min(mc.fMax, (have + add) * per2));
+                }
+              }
+            }
             P.freqDir[k] = f; if (nd === 1) { P.freqDir[k + 1] = f; P.needDir[k + 1] = need; }
           }
           P.freq[r] = nd === 2 ? (P.freqDir[2 * r] + P.freqDir[2 * r + 1]) / 2 : P.freqDir[2 * r];
@@ -3545,9 +3564,27 @@
         const per1 = 3600 / Math.max(60, rt.cycleSec), nd = rt.loop ? 2 : 1;
         for (let d = 0; d < nd; d++) {
           const k = 2 * r + d;
-          let f = fp.manual ? Math.min(mc.fMax, Math.min(fp.manual[d][p], fp.avail[d]) * per1) : Math.min(P.needDir[k] || P.freqDir[k] || Model.serviceFloor(rt, p), mc.fMax, fp.avail[d] * per1);
+          const needK = P.needDir[k] || P.freqDir[k] || Model.serviceFloor(rt, p);
+          let f = fp.manual ? Math.min(mc.fMax, Math.min(fp.manual[d][p], fp.avail[d]) * per1) : Math.min(needK, mc.fMax, fp.avail[d] * per1);
           const lineSt = rt.line && rt.line.serviceStatus;
           if (lineSt === 'closed' || lineSt === 'test') f = 0;
+          if (fp && f > 0) {
+            const sbMax = Math.min(4, Math.max(0, Math.round(Number(rt.line && rt.line.standbyTrains) || 0)));
+            if (sbMax > 0) {
+              const have = fp.avail[d] || 0, needU = Math.ceil((needK - have * per1) / per1 - 1e-6);
+              if (needU > 0) {
+                let fit = 0; const gf = CM.game && CM.game.fleet, F = CM.Fleet || {};
+                if (gf && Array.isArray(gf.trains) && F.model && F.sysOk) for (let ti = 0; ti < gf.trains.length; ti++) {
+                  const t = gf.trains[ti]; if (t.line || t.cars > rt.cars) continue;
+                  const md = F.model(t.model); if (!md || !F.sysOk(CM.game.mapId, md, rt.sys)) continue;
+                  if (rt.kmh > 80 && md.kmh < rt.kmh) continue;
+                  fit++;
+                }
+                const add = Math.min(sbMax, needU, fit);
+                if (add > 0) f = Math.max(f, Math.min(mc.fMax, (have + add) * per1));
+              }
+            }
+          }
           if ((P.freqDir[k] > 0) !== (f > 0)) flipped = true;
           P.freqDir[k] = f; if (nd === 1) P.freqDir[k + 1] = f;
         }

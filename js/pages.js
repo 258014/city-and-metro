@@ -61,6 +61,19 @@
     if (CM.Stats && CM.Stats.isOpen()) CM.Stats.redraw();
     this.rerenderPage && this.rerenderPage();
   };
+  // 备用车（#14 首批，借 CityRail standbyTrains 思路）：高峰运力不足时自动从车辆段闲置列车中最多投入 N 列
+  UI.prototype.setLineStandby = function (lid, n) {
+    const g = this.g(); if (!g || !g.net.lines[lid]) return;
+    n = Math.max(0, Math.min(4, Math.round(Number(n) || 0)));
+    if ((Number(g.net.lines[lid].standbyTrains) || 0) === n) return;
+    patchDisplay(g, 'lines', lid, { standbyTrains: n });
+    const cs = [g.compiled, g.model && g.model.net];
+    for (const C of cs) if (C && C.C && C.C.net && C.C.net.lines && C.C.net.lines[lid]) C.C.net.lines[lid].standbyTrains = n;
+    if (g.draft && g.draft.net && g.draft.net.lines[lid]) g.draft.net.lines[lid].standbyTrains = n;
+    if (g.model && g.model.applyFleet) g.model.applyFleet();
+    this.markUnsaved(); this.scheduleAutosave();
+    this.rerenderPage && this.rerenderPage();
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -859,6 +872,14 @@
         h('span', { class: 'small muted' }, '线路状态'),
         stBtn('open', '运营', '正常载客运营'), stBtn('test', '试运行', '空车试跑，不计客流与收入'), stBtn('closed', '停运', '线路暂停服务，客流与收入归零')));
       if (st !== 'open') el.appendChild(h('div', { class: 'callout ' + (st === 'closed' ? 'bad' : 'warn'), style: { marginTop: '4px' } }, st === 'closed' ? '停运中：本线暂停服务，客流与收入归零。' : '试运行：列车空车试跑，不计客流与收入。'));
+      if (g.fleet && CM.Fleet) {
+        const sb = Math.min(4, Math.max(0, Math.round(Number(line.standbyTrains) || 0)));
+        const sbBtn = function (v) { return h('button', { class: 'btn sm' + (sb === v ? ' primary' : ''), type: 'button', title: v === 0 ? '不使用备用车' : '高峰运力不足时自动投入最多 ' + v + ' 列（从车辆段闲置列车借）', onclick: function () { self.setLineStandby(lid, v); } }, String(v)); };
+        el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', margin: '0 0 4px' } },
+          h('span', { class: 'small muted' }, '备用车'),
+          h('span', { style: { display: 'inline-flex', gap: '4px' } }, [0, 1, 2, 3, 4].map(sbBtn)),
+          h('span', { class: 'tiny muted' }, sb > 0 ? ('高峰运力不足时自动从车辆段闲置列车中最多投入 ' + sb + ' 列') : '关闭')));
+      }
     }
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }
     if (tab === 'info') {
