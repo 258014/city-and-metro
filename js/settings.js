@@ -14,6 +14,7 @@
     brandColor: '',       // 会社 VI：自定义主色（#rrggbb，空 = 主题默认强调色）
     brandEmblem: 'briefcase', // 会社 VI：社徽（内置图标名）
     stationCode: false,   // 会社 VI：车站详情显示「线路号-站序」编号
+    brandLivery: 'line',  // 会社 VI：列车涂装 line=线路色 / brand=公司主色
     labels: 'all',        // 地图标注：all 全部 | stations 仅车站 | none 关闭
     colorBlind: false,    // 色盲辅助配色及非颜色识别提示，只影响显示
     agents: true,         // 车辆、行人与列车动画
@@ -54,6 +55,7 @@
   cur.brandColor = typeof cur.brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(cur.brandColor) ? cur.brandColor.toLowerCase() : '';
   cur.brandEmblem = ['briefcase', 'train', 'metro', 'route', 'station', 'shield', 'star', 'globe', 'sparkle'].includes(cur.brandEmblem) ? cur.brandEmblem : 'briefcase';
   cur.stationCode = cur.stationCode === true;
+  cur.brandLivery = cur.brandLivery === 'brand' ? 'brand' : 'line';
   if (!['auto','standard','high'].includes(cur.gfx)) cur.gfx='auto';
   cur.immersive = cur.immersive === true;
   if (!['km', 'deg'].includes(cur.gridUnit)) cur.gridUnit = 'km';

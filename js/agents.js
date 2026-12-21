@@ -320,7 +320,8 @@
   };
   Agents.prototype.trainLook = function (t, R, lf) {
     const rt=t.g.rt,line=R.drawnC?.net.lines[rt.lineId]||R.game?.net.lines[rt.lineId]||rt.line||{id:rt.lineId,color:rt.color};
-    const color=AX.line(line),night=!!R.th.night,year=R.game&&R.game.clock?R.game.clock.y:0;
+    const livery=(CM.Settings&&CM.Settings.get('brandLivery'))||'line',bcol=(CM.Settings&&CM.Settings.get('brandColor'))||'';
+    const color=(livery==='brand'&&bcol)?bcol:AX.line(line),night=!!R.th.night,year=R.game&&R.game.clock?R.game.clock.y:0;
     let lk=t._look;
     if(!lk||lk.color!==color||lk.night!==night||lk.year!==year||lk.mdl!==t.mdl){
       // 车队的车型外观（v2.5）优先：式样与配色按车型（'line' 用线路色），没有车型时按线路年代
