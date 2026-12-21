@@ -462,6 +462,20 @@
     // 分页（v2.1 第二轮）：「概况」只看客流与服务，「建设」集中规模、站台、方向、绘线与拆除；名称点标题修改。草案中的新站只有建设页
     const tab = !official ? 'build' : ((this._tab && this._tab.station) || 'info');
     if (official) el.appendChild(this.pageTabs([['info', '概况', 'chart'], ['build', '建设', 'hammer']], tab, function (t) { self._tab = self._tab || {}; self._tab.station = t; self.renderPage(false); }));
+    if (official && CM.Settings && CM.Settings.get('stationCode') && lines.length) {
+      const Cc = (g.compiled && g.compiled.routes) ? g.compiled : (g.model && g.model.net && g.model.net.C ? g.model.net.C : null);
+      const routesC = Cc && Cc.routes ? Cc.routes : [];
+      const codes = [];
+      for (const l of lines) {
+        const rt = routesC.find(function (r) { return r.lineId === l.id && !r.svc && !r.branch; }) || routesC.find(function (r) { return r.lineId === l.id; });
+        if (!rt) continue; let idx = -1;
+        if (Array.isArray(rt.stIds)) idx = rt.stIds.indexOf(id);
+        if (idx < 0 && Array.isArray(rt.stIdx)) { const si = (g.model && g.model.net && g.model.net.C && g.model.net.C.sIndex) ? g.model.net.C.sIndex.get(id) : -1; idx = rt.stIdx.indexOf(si); if (idx < 0) idx = rt.stIdx.indexOf(id); }
+        if (idx < 0) continue;
+        codes.push(l.name + ' ' + (l.num || '?') + '-' + (idx + 1 < 10 ? '0' : '') + (idx + 1));
+      }
+      if (codes.length) el.appendChild(h('div', { class: 'tiny muted', style: { margin: '2px 0 6px' } }, '车站编号：' + codes.join(' · ')));
+    }
     const changed = official && (!M.sameShared(g.net, net, id) || official.size !== s.size || desc(official, g.net) !== desc(s, net) || U.dist(official.x, official.y, s.x, s.y) > 0.004);
     if (changed && tab === 'build') {
       const moved = U.dist(official.x, official.y, s.x, s.y) * CFG.CELL_M;

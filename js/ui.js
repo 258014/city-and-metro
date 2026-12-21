@@ -3083,7 +3083,9 @@
         return [group('会社 VI · 公司形象'),
           row('briefcase', '公司名称', nameInput, '用于「城市轨道交通公司」、政府合同等文本；留空使用默认「城市名 + 地铁公司」。'),
           row('sun', '公司主色', h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, color, h('button', { class: 'btn sm', onclick: function () { S.set('brandColor', ''); color.value = '#2f6fa8'; } }, '恢复默认')), '覆盖主题强调色（按钮、徽标、选中态）；浅色/深色主题都生效。'),
-          group('更多 VI'), row('train', '列车涂装 / 社徽 / 车站编号', null, '后续批次继续实现（本轮先完成公司名与主色）。')];
+          row('shield', '社徽', (function () { const emblems = [['briefcase', '公文包'], ['train', '列车'], ['metro', '地铁'], ['route', '线路'], ['station', '车站'], ['shield', '盾牌'], ['star', '星标'], ['globe', '地球'], ['sparkle', '闪光']]; return h('select', { 'data-setting': 'brandEmblem', onchange: function (e) { S.set('brandEmblem', e.target.value); } }, emblems.map(function (o) { return h('option', { value: o[0], selected: (S.get('brandEmblem') || 'briefcase') === o[0] }, o[1]); })); })(), '公司标识：用于政府合同「城市轨道交通公司」等处的徽标。'),
+          row('station', '车站编号', toggle('stationCode'), '在车站详情显示「线路号-站序」编号（如 2-05）。'),
+          group('更多 VI'), row('train', '列车涂装', null, '后续批次继续实现（公司名 / 主色 / 社徽 / 车站编号 已完成）。')];
       },
     };
     const body = h('div', { class: 'set-body' });

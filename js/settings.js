@@ -12,6 +12,8 @@
     uiScale: 1,           // 界面大小
     company: '',          // 会社 VI：自定义公司名（空 = 城市名 + 地铁公司）
     brandColor: '',       // 会社 VI：自定义主色（#rrggbb，空 = 主题默认强调色）
+    brandEmblem: 'briefcase', // 会社 VI：社徽（内置图标名）
+    stationCode: false,   // 会社 VI：车站详情显示「线路号-站序」编号
     labels: 'all',        // 地图标注：all 全部 | stations 仅车站 | none 关闭
     colorBlind: false,    // 色盲辅助配色及非颜色识别提示，只影响显示
     agents: true,         // 车辆、行人与列车动画
@@ -50,6 +52,8 @@
   cur.colorBlind = cur.colorBlind === true;
   cur.company = typeof cur.company === 'string' ? cur.company.trim().slice(0, 16) : '';
   cur.brandColor = typeof cur.brandColor === 'string' && /^#[0-9a-f]{6}$/i.test(cur.brandColor) ? cur.brandColor.toLowerCase() : '';
+  cur.brandEmblem = ['briefcase', 'train', 'metro', 'route', 'station', 'shield', 'star', 'globe', 'sparkle'].includes(cur.brandEmblem) ? cur.brandEmblem : 'briefcase';
+  cur.stationCode = cur.stationCode === true;
   if (!['auto','standard','high'].includes(cur.gfx)) cur.gfx='auto';
   cur.immersive = cur.immersive === true;
   if (!['km', 'deg'].includes(cur.gridUnit)) cur.gridUnit = 'km';

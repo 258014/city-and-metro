@@ -397,7 +397,7 @@
     const done = function () { g.touch(); self.markUnsaved(); self.scheduleAutosave(); self.rerenderPage(); };
     if (!P) {
       const st = Corp.unlockState(g);
-      body.appendChild(h('div', { class: 'pp-lock' }, h('span', { class: 'badge b-blue' }, ic('briefcase')),
+      body.appendChild(h('div', { class: 'pp-lock' }, h('span', { class: 'badge b-blue' }, ic((CM.Settings && CM.Settings.get('brandEmblem')) || 'briefcase')),
         h('div', { class: 'grow' }, h('b', null, '政府合同尚未开放'), h('div', { class: 'tiny muted' }, '满足以下条件后，政府开始以招标方式提出建设需求（' + F.name + '，简化模型）：')),
         h('ul', { class: 'pp-need' }, st.need.map(function (x) { return h('li', { class: x.ok ? 'ok' : '' }, ic(x.ok ? 'check' : 'hourglass', 13), h('span', { class: 'grow' }, x.label), h('small', { class: 'muted' }, x.cur)); }))));
       body.appendChild(rules(this));
@@ -406,7 +406,7 @@
     // 公司概况：履约信誉、拨款系数与本年合同收支
     const ys = Corp.yearSums(g), gr = Corp.grade(P.rating), city = CM.DATA.city || '';
     body.appendChild(h('div', { class: 'pp-head' },
-      h('div', { class: 'pp-co' }, h('span', { class: 'badge b-blue' }, ic('briefcase')), h('div', { class: 'grow' }, h('b', null, (CM.Settings && CM.Settings.companyName ? CM.Settings.companyName(city) : city + '地铁公司')), h('div', { class: 'tiny muted' }, F.name + ' · 简化模型'))),
+      h('div', { class: 'pp-co' }, h('span', { class: 'badge b-blue' }, ic((CM.Settings && CM.Settings.get('brandEmblem')) || 'briefcase')), h('div', { class: 'grow' }, h('b', null, (CM.Settings && CM.Settings.companyName ? CM.Settings.companyName(city) : city + '地铁公司')), h('div', { class: 'tiny muted' }, F.name + ' · 简化模型'))),
       h('div', { class: 'pp-rate' }, h('div', { class: 'pp-grade g' + gr }, gr),
         h('div', { class: 'grow' }, h('div', { class: 'row between tiny' }, h('span', null, '履约信誉 ' + Math.round(P.rating)), h('span', { class: 'muted' }, '拨款 ×' + Corp.grantFactor(P.rating).toFixed(3))),
           h('div', { class: 'pp-rbar' }, h('i', { style: { width: U.clamp(P.rating, 0, 100) + '%' } }), [40, 60, 80].map(function (x) { return h('s', { style: { left: x + '%' } }); })),
