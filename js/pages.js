@@ -101,6 +101,21 @@
     this.markUnsaved(); this.scheduleAutosave();
     this.rerenderPage && this.rerenderPage();
   };
+  // 跨线贯通（#14）：line.throughLineId = B（同制式、A 终点与 B 一端共站）→ 重新编译 A 的基线路由并重绑模型
+  UI.prototype.setLineThrough = function (lid, otherId) {
+    const g = this.g(); if (!g || !g.net.lines[lid]) return;
+    const v = otherId && g.net.lines[otherId] && otherId !== lid ? otherId : '';
+    if ((g.net.lines[lid].throughLineId || '') === v) return;
+    g.net.lines[lid].throughLineId = v;
+    try {
+      g.compiled = CM.Metro.compile(g.net, g.city);
+      if (g.model && g.model.setNetwork) g.model.setNetwork(g.compiled);
+      g.netVersion = (g.netVersion || 0) + 1;
+    } catch (e) { console.warn('跨线贯通编译失败', e); }
+    this.markUnsaved(); this.scheduleAutosave();
+    this.rerenderPage && this.rerenderPage();
+    this.toast && this.toast(v ? '已设置跨线贯通交路（A 终点与 B 一端共站、同制式才生效）' : '已取消跨线贯通', 'info');
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -930,6 +945,14 @@
           h('span', { class: 'small muted' }, '活动日专列'),
           h('span', { style: { display: 'inline-flex', gap: '4px' } }, [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (v) { return h('button', { class: 'btn sm' + (ev === v ? ' primary' : ''), type: 'button', title: v === 0 ? '不加开' : '活动日加开 ' + v + ' 列专列（临时压缩班距）', onclick: function () { self.setLineEvent(lid, v); } }, String(v)); })),
           h('span', { class: 'tiny muted' }, ev > 0 ? ('临时加开 ' + ev + ' 列专列 · 班距约 ×' + Math.max(0.58, 1 - 0.05 * ev).toFixed(2)) : '关闭')));
+        const thId = line.throughLineId || '';
+        const partnerIds = Object.keys(g.net.lines).filter(function (x) { return x !== lid; });
+        el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', margin: '0 0 4px' } },
+          h('span', { class: 'small muted' }, '跨线贯通'),
+          h('select', { 'data-testid': 'line-through', onchange: function (e) { self.setLineThrough(lid, e.target.value); } },
+            h('option', { value: '', selected: !thId }, '不贯通'),
+            partnerIds.map(function (x) { return h('option', { value: x, selected: thId === x }, (g.net.lines[x].name || x)); })),
+          h('span', { class: 'tiny muted' }, thId ? ('已贯通 → ' + ((g.net.lines[thId] && g.net.lines[thId].name) || thId)) : '需同制式、本线终点与对方线路一端共站')));
       }
     }
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }

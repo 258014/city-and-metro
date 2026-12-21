@@ -1733,6 +1733,51 @@
         if (plan && bases[plan.ri]) { const r = M.patternRoute(C, line, bases[plan.ri], sv, plan); r.id = C.routes.length; C.routes.push(r); }
       }
     }
+    // ---- 跨线贯通（v3.9，#14）：line.throughLineId = B（同制式、A 终点与 B 一端共站）时，把 A 的基线路由延伸到 B 的其余站 ----
+    (function () {
+      const mcT = CFG.metro;
+      const routesOf = function (lid) { return C.routes.filter(function (r) { return r.lineId === lid && !r.svc && r.stIds && r.stIds.length > 1; }); };
+      for (const lid of Object.keys(net.lines)) {
+        const ln = net.lines[lid]; if (!ln || !ln.throughLineId) continue;
+        const other = net.lines[ln.throughLineId]; if (!other || ln.throughLineId === lid) continue;
+        if (M.sysId && M.sysId(ln) !== M.sysId(other)) continue;
+        const A = routesOf(lid)[0], B = routesOf(ln.throughLineId)[0]; if (!A || !B || A.loop || B.loop) continue;
+        const S = A.stIds[A.stIds.length - 1];
+        if (A.stIds[0] === S) continue;
+        let rev = null; if (B.stIds[0] === S) rev = false; else if (B.stIds[B.stIds.length - 1] === S) rev = true; else continue;
+        const nB = B.stIds.length, order = rev ? Array.from({ length: nB }, function (_, i) { return nB - 1 - i; }) : Array.from({ length: nB }, function (_, i) { return i; });
+        const bSt = order.map(function (i) { return B.stIds[i]; }); if (bSt[0] !== S) continue;
+        const bSi = order.map(function (i) { return B.stIdx[i]; });
+        const bLegSec = rev ? B.legSec.slice().reverse() : B.legSec.slice();
+        const bLegLen = rev ? B.legLenM.slice().reverse() : B.legLenM.slice();
+        const bLegRefs = rev ? B.segRefs.slice().reverse() : B.segRefs.slice();
+        const bLegSegs = rev ? B.legSegs.slice().reverse() : B.legSegs.slice();
+        const bLegV = rev ? B.legV.slice().reverse() : B.legV.slice();
+        const bDw = order.map(function (i) { return B.dw[i]; });
+        const bLv = order.map(function (i) { return B.lvPen ? B.lvPen[i] : 0; });
+        const bPts = rev ? B.pts.slice().reverse() : B.pts.slice();
+        const bHs = rev ? B.hs.slice().reverse() : B.hs.slice();
+        const bStopPt = rev ? B.stopPt.slice().reverse().map(function (p) { return B.pts.length - 1 - p; }) : B.stopPt.slice();
+        const bStopDist = rev ? B.stopDist.slice().reverse().map(function (d) { return B.stopDist[nB - 1] - d; }) : B.stopDist.slice();
+        const join = A.pts.length - 1;
+        const pts2 = A.pts.concat(bPts.slice(1)), hs2 = A.hs.concat(bHs.slice(1));
+        const stopPt2 = A.stopPt.slice(); for (let i = 1; i < nB; i++) stopPt2.push(join + bStopPt[i]);
+        const stopDist2 = A.stopDist.slice(); for (let i = 1; i < nB; i++) stopDist2.push(A.stopDist[A.stopDist.length - 1] + bStopDist[i]);
+        const stIds2 = A.stIds.concat(bSt.slice(1)), stIdx2 = A.stIdx.concat(bSi.slice(1));
+        const legLenM2 = A.legLenM.concat(bLegLen), legSec2 = A.legSec.concat(bLegSec), legV2 = (A.legV || []).concat(bLegV), segRefs2 = A.segRefs.concat(bLegRefs), legSegs2 = A.legSegs.concat(bLegSegs);
+        const dw2 = A.dw.concat(bDw.slice(1)), lv2 = (A.lvPen || []).concat(bLv.slice(1));
+        let runSec2 = 0; for (const t of legSec2) runSec2 += t;
+        let dwIn2 = 0; for (let k = 1; k < dw2.length - 1; k++) dwIn2 += dw2[k];
+        const cum2 = U.cumLen(pts2);
+        Object.assign(A, {
+          stIds: stIds2, stIdx: stIdx2, segRefs: segRefs2, legSegs: legSegs2, pts: pts2, hs: hs2, cum: cum2, stopDist: stopDist2, stopPt: stopPt2,
+          legLenM: legLenM2, legSec: legSec2, legV: legV2, dw: dw2, lvPen: lv2,
+          cars: Math.min(A.cars, B.cars), cap: Math.min(A.cars, B.cars) * (A.cap / Math.max(1, A.cars)),
+          runSec: runSec2, cycleSec: 2 * runSec2 + 2 * dwIn2 + 2 * mcT.turnaround, lenM: cum2[cum2.length - 1] * CFG.CELL_M,
+          kmh: Math.min(A.kmh, B.kmh), opsK: Math.max(A.opsK || 1, B.opsK || 1), label: A.label + ' ⇄ ' + (other.name || ''), through: true, throughLineId: ln.throughLineId
+        });
+      }
+    })();
     // 车站服务线路
     C.stationRoutes = C.stations.map(function () { return []; });
     C.stationLines = C.stations.map(function () { return new Set(); });
