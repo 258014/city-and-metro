@@ -949,6 +949,50 @@
         h('span', { class: 'grow tiny muted' }, '配属 ' + s.avail + ' 列 · 最低服务需要 ' + s.floor + ' 列')));
       el.appendChild(card);
     }
+    // ---- F4 时刻模板 / 运能诊断（四时段）：投入、需要、缺口、单列定员、运能、满载、间隔 ----
+    try {
+      const dirTxt = function (x) { return x.d === 0 ? (x.rt.loop ? '顺行' : '上行') : (x.rt.loop ? '逆行' : '下行'); };
+      const agg = [0, 1, 2, 3].map(function (p) {
+        let run = 0, needN = 0, capH = 0, load = 0, fmax = 0;
+        for (const x of info) { const y = x.per[p]; if (!y) continue; run += y.run; needN += y.needN; capH += y.capH; load = Math.max(load, y.load || 0); fmax = Math.max(fmax, y.f || 0); }
+        return { run: run, needN: needN, capH: capH, gap: needN - run, load: load, fmax: fmax };
+      });
+      const diag = h('div');
+      const sumTbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'fo-diag-summary' }, h('tr', null, ['时段', '投入列车', '需要列车', '缺口 / 富余', '高峰运能(人/时)', '最大断面负荷'].map(function (x) { return h('th', null, x); })));
+      agg.forEach(function (a, p) {
+        sumTbl.appendChild(h('tr', null, h('td', null, PN[p]), h('td', null, String(a.run)), h('td', null, String(a.needN)),
+          h('td', { class: a.gap > 0 ? 'bad' : '' }, a.gap > 0 ? '缺 ' + a.gap + ' 列' : (a.gap < 0 ? '余 ' + (-a.gap) + ' 列' : '匹配')),
+          h('td', null, U.fmtInt(a.capH)), h('td', null, U.fmtInt(a.load) + ' 人/时')));
+      });
+      diag.appendChild(h('div', { class: 'tbl-wrap' }, sumTbl));
+      const dt = h('table', { class: 'tbl fo-tbl', 'data-testid': 'fo-diag-detail' }, h('tr', null, ['交路', '方向', '时段', '频率(列/时)', '间隔(分)', '投入', '需要', '缺口 / 富余', '单列定员(人)', '运能(人/时)', '满载率'].map(function (x) { return h('th', null, x); })));
+      const rowsCsv = [['线路', '交路', '方向', '时段', '频率(列/时)', '间隔(分)', '投入列车', '需要列车', '缺口/富余', '单列定员(人)', '运能(人/时)', '满载率']];
+      for (const x of info) {
+        x.per.forEach(function (y, p) {
+          if (!y) return;
+          const gap = y.needN - y.run, perSeat = y.f > 0.05 ? Math.round(y.capH / y.f) : null;
+          dt.appendChild(h('tr', null,
+            h('td', null, x.name), h('td', null, dirTxt(x)), h('td', null, PN[p]),
+            h('td', null, U.fmtNum(y.f, 1)), h('td', null, y.f > 0.05 ? U.fmtNum(60 / y.f, 1) : '停运'),
+            h('td', null, String(y.run)), h('td', null, String(y.needN)),
+            h('td', { class: gap > 0 ? 'bad' : '' }, gap > 0 ? '缺 ' + gap : (gap < 0 ? '余 ' + (-gap) : '匹配')),
+            h('td', null, perSeat == null ? '—' : U.fmtInt(perSeat)),
+            h('td', null, U.fmtInt(y.capH)), h('td', { class: y.lf > 1 ? 'bad' : '' }, y.f > 0.05 ? U.fmtPct(y.lf, 0) : '—')));
+          rowsCsv.push([g.net.lines[lid].name || '', x.name, dirTxt(x), PN[p], U.fmtNum(y.f, 2), y.f > 0.05 ? U.fmtNum(60 / y.f, 2) : '停运', y.run, y.needN, gap, perSeat == null ? '' : perSeat, Math.round(y.capH), y.f > 0.05 ? +(y.lf * 100).toFixed(1) + '%' : '']);
+        });
+      }
+      diag.appendChild(h('div', { class: 'tbl-wrap', style: { marginTop: '6px' } }, dt));
+      diag.appendChild(h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'wrap', alignItems: 'center' } },
+        h('button', { class: 'btn sm', type: 'button', 'data-testid': 'fo-diag-export', onclick: function () {
+          try {
+            if (!CM.Export) { self.toast('导出组件未加载', 'bad'); return; }
+            CM.Export.download(CM.Export.fileName('城市与地铁-运能诊断-' + (g.net.lines[lid].name || lid), 'csv'), CM.Export.toCsv(rowsCsv), 'text/csv;charset=utf-8');
+            self.toast('已导出 运能诊断 CSV', 'good');
+          } catch (e) { self.toast('导出失败：' + ((e && e.message) || e), 'bad'); }
+        } }, '导出运能诊断 CSV'),
+        h('span', { class: 'tiny muted' }, '单列定员 = 运能 ÷ 频率；间隔 = 60 ÷ 频率；智能调度的「投入」取实际开行列车数；需要 > 投入 时标「缺」。')));
+      el.appendChild(this.sec('fo-diag', '运能诊断（四时段）', '投入 / 需要 / 缺口 · 单列定员 · 运能 · 满载 · 间隔', function () { return diag; }, true, 'chart'));
+    } catch (e) { console.warn('运能诊断渲染失败', e); }
     // 编组超过站台长度、不能上线的列车
     const off = groupTrains(g, all.filter(function (t) { return !onRoute.has(t.id); }));
     if (off.length) {
