@@ -1350,14 +1350,25 @@
       } }, '导出车队明细 CSV'),
       h('span', { class: 'tiny muted' }, '全部列车：车号/车型/编组/定员/线路/交路/购置/车龄/寿命状态/残值')));
     const oldBy = F.oldByLine(g);
+    // F6 车龄四档（借 RailOps fleet-core 的只读推演口径：正常 <50% · 定期检修关注 ≥50% · 临近寿命 ≥80% · 超龄 >100%）
+    const bands = { normal: 0, attention: 0, near: 0, overdue: 0 };
+    for (const t of fl.trains) { const r = ageY(g, t) / Math.max(1, F.model(t.model).life); if (r > 1) bands.overdue++; else if (r >= 0.8) bands.near++; else if (r >= 0.5) bands.attention++; else bands.normal++; }
+    el.appendChild(h('div', { class: 'fo-sum', style: { marginTop: '6px' }, 'data-testid': 'fleet-age-bands' },
+      h('div', null, h('small', null, '正常 <50%'), h('b', null, bands.normal + ' 列')),
+      h('div', null, h('small', null, '定期检修关注 ≥50%'), h('b', { class: bands.attention ? 'warn' : '' }, bands.attention + ' 列')),
+      h('div', null, h('small', null, '临近寿命 ≥80%'), h('b', { class: bands.near ? 'warn' : '' }, bands.near + ' 列')),
+      h('div', null, h('small', null, '超龄 >100%'), h('b', { class: bands.overdue ? 'bad' : '' }, bands.overdue + ' 列'))));
     if (old) el.appendChild(h('div', { class: 'callout warn', style: { marginTop: '6px' } }, h('span', null, '超龄列车：' + F.oldText(g, oldBy) + '。运营与维护费用 ×1.25。'),
       h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onclick: function () { const ids = F.oldIds(g), v = g.fleet.trains.filter(function (t) { return ids.indexOf(t.id) >= 0; }).reduce(function (a, t) { return a + F.residual(g, t); }, 0);
         self.confirm('出售全部超龄列车', '出售 ' + ids.length + ' 列超龄列车，按残值回收约 ' + U.fmtMoney(v) + '。' + (fl.autoAlloc && fl.autoBuy === true ? '「智能分配与自动购车」打开着，下月初会按购车优先级补车。' : '出售后这些线路会缺车，可以买新车补上。'), '出售', function () { const r = F.sellOld(g); if (r.ok) { sfx('trainSell'); self.toast('已出售 ' + r.n + ' 列超龄列车，回收 ' + U.fmtMoney(r.value), 'good'); self.markUnsaved(); self.rerenderPage(); } });
       } }, '一键出售超龄列车')));
-    const tbl = h('table', { class: 'tbl' }, h('tr', null, h('th', null, '线路'), h('th', null, '配属'), h('th', null, '高峰需要'), h('th', null, '超龄'), h('th', null, '运营')));
+    const tbl = h('table', { class: 'tbl' }, h('tr', null, h('th', null, '线路'), h('th', null, '配属'), h('th', null, '高峰需要'), h('th', null, '超龄'), h('th', null, '运营'), h('th', null, '单列定员(平均)'), h('th', null, '早高峰运能')));
     for (const lid of M_sort(Object.keys(g.net.lines))) {
       const L = g.net.lines[lid], inf = F.lineInfo(g, lid) || [], av = inf.reduce(function (a, x) { return a + x.avail; }, 0), nd = inf.reduce(function (a, x) { return a + x.peakNeed; }, 0), o = fl.ops[lid];
-      tbl.appendChild(h('tr', { class: 'clickable', onclick: function () { if (self.opsApp) self.opsApp.go('lines', lid); else self.openObj('line', lid, 'ops'); } }, h('td', null, h('span', { class: 'swatch', style: { background: AX.line(L), marginRight: '6px' } }), L.name), h('td', null, String(av)), h('td', { class: nd > av ? 'bad' : '' }, String(nd)), h('td', { class: oldBy.get(lid) ? 'bad' : '' }, String(oldBy.get(lid) || 0)), h('td', null, o && o.mode === 'manual' ? '手动' : '智能')));
+      const lineTrains = fl.trains.filter(function (t) { return t.line === lid; });
+      const avgSeats = lineTrains.length ? Math.round(lineTrains.reduce(function (a, t) { return a + F.capOf(t); }, 0) / lineTrains.length) : 0;
+      const peakCapH = inf.reduce(function (a, x) { return a + ((x.per && x.per[0]) ? (x.per[0].capH || 0) : 0); }, 0);
+      tbl.appendChild(h('tr', { class: 'clickable', onclick: function () { if (self.opsApp) self.opsApp.go('lines', lid); else self.openObj('line', lid, 'ops'); } }, h('td', null, h('span', { class: 'swatch', style: { background: AX.line(L), marginRight: '6px' } }), L.name), h('td', null, String(av)), h('td', { class: nd > av ? 'bad' : '' }, String(nd)), h('td', { class: oldBy.get(lid) ? 'bad' : '' }, String(oldBy.get(lid) || 0)), h('td', null, o && o.mode === 'manual' ? '手动' : '智能'), h('td', null, avgSeats > 0 ? U.fmtInt(avgSeats) + ' 人' : '—'), h('td', null, peakCapH > 0 ? U.fmtInt(peakCapH) + ' 人/时' : '—')));
     }
     el.appendChild(h('div', { class: 'tbl-wrap' }, tbl));
     el.appendChild(h('div', { class: 'fl-h fo-svc-head', style: { marginTop: '10px' } }, h('span', { class: 'grow' }, '车辆段'),
