@@ -1336,6 +1336,19 @@
       h('div', null, h('small', null, '车辆段闲置'), h('b', null, depot.length + ' 列')),
       h('div', null, h('small', null, '残值合计'), h('b', null, U.fmtMoney(value))),
       h('div', null, h('small', null, '超龄'), h('b', { class: old ? 'bad' : '' }, old + ' 列'))));
+    el.appendChild(h('div', { class: 'row', style: { gap: '6px', margin: '6px 0', flexWrap: 'wrap' } },
+      h('button', { class: 'btn sm', type: 'button', 'data-testid': 'fleet-export-csv', onclick: function () {
+        try {
+          if (!CM.Export) { self.toast('导出组件未加载', 'bad'); return; }
+          const rows = [['车号', '车型', '编组(节)', '定员(人)', '线路', '交路', '购置年月', '车龄(年)', '设计寿命(年)', '寿命占比%', '状态', '残值(万元)']];
+          for (const t of fl.trains) {
+            const m = F.model(t.model), age = ageY(g, t), life = m.life || 1, pct = Math.round(age / life * 100);
+            rows.push([t.id, F.nameOf(m), t.cars, Math.round(F.capOf(t)), t.line ? ((g.net.lines[t.line] && g.net.lines[t.line].name) || t.line) : '车辆段', t.svc || '', t.bought || '', age.toFixed(1), life, pct, age > life ? '超龄' : (age >= life * 0.8 ? '临近寿命' : (age >= life * 0.5 ? '定期检修关注' : '正常')), Math.round(F.residual(g, t))]);
+          }
+          CM.Export.download(CM.Export.fileName('城市与地铁-车队明细', 'csv'), CM.Export.toCsv(rows), 'text/csv;charset=utf-8'); self.toast('已导出 车队明细 CSV', 'good');
+        } catch (e) { self.toast('导出失败：' + ((e && e.message) || e), 'bad'); }
+      } }, '导出车队明细 CSV'),
+      h('span', { class: 'tiny muted' }, '全部列车：车号/车型/编组/定员/线路/交路/购置/车龄/寿命状态/残值')));
     const oldBy = F.oldByLine(g);
     if (old) el.appendChild(h('div', { class: 'callout warn', style: { marginTop: '6px' } }, h('span', null, '超龄列车：' + F.oldText(g, oldBy) + '。运营与维护费用 ×1.25。'),
       h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onclick: function () { const ids = F.oldIds(g), v = g.fleet.trains.filter(function (t) { return ids.indexOf(t.id) >= 0; }).reduce(function (a, t) { return a + F.residual(g, t); }, 0);
