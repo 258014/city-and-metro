@@ -1362,15 +1362,19 @@
       h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onclick: function () { const ids = F.oldIds(g), v = g.fleet.trains.filter(function (t) { return ids.indexOf(t.id) >= 0; }).reduce(function (a, t) { return a + F.residual(g, t); }, 0);
         self.confirm('出售全部超龄列车', '出售 ' + ids.length + ' 列超龄列车，按残值回收约 ' + U.fmtMoney(v) + '。' + (fl.autoAlloc && fl.autoBuy === true ? '「智能分配与自动购车」打开着，下月初会按购车优先级补车。' : '出售后这些线路会缺车，可以买新车补上。'), '出售', function () { const r = F.sellOld(g); if (r.ok) { sfx('trainSell'); self.toast('已出售 ' + r.n + ' 列超龄列车，回收 ' + U.fmtMoney(r.value), 'good'); self.markUnsaved(); self.rerenderPage(); } });
       } }, '一键出售超龄列车')));
-    const tbl = h('table', { class: 'tbl' }, h('tr', null, h('th', null, '线路'), h('th', null, '配属'), h('th', null, '高峰需要'), h('th', null, '超龄'), h('th', null, '运营'), h('th', null, '单列定员(平均)'), h('th', null, '早高峰运能')));
+    const tbl = h('table', { class: 'tbl' }, h('tr', null, h('th', null, '线路'), h('th', null, '配属'), h('th', null, '高峰需要'), h('th', null, '超龄'), h('th', null, '运营'), h('th', null, '单列定员(平均)'), h('th', null, '早高峰运能'), h('th', null, '编组上限')));
+    const blockedLines = [];
     for (const lid of M_sort(Object.keys(g.net.lines))) {
       const L = g.net.lines[lid], inf = F.lineInfo(g, lid) || [], av = inf.reduce(function (a, x) { return a + x.avail; }, 0), nd = inf.reduce(function (a, x) { return a + x.peakNeed; }, 0), o = fl.ops[lid];
+      let carsLimit = 99; for (const x of inf) carsLimit = Math.min(carsLimit, x.maxCars || 99); if (carsLimit === 99) carsLimit = 0;
+      const blk = inf.reduce(function (a, x) { return a + (x.blocked || 0); }, 0); if (blk > 0) blockedLines.push({ name: L.name || lid, n: blk });
       const lineTrains = fl.trains.filter(function (t) { return t.line === lid; });
       const avgSeats = lineTrains.length ? Math.round(lineTrains.reduce(function (a, t) { return a + F.capOf(t); }, 0) / lineTrains.length) : 0;
       const peakCapH = inf.reduce(function (a, x) { return a + ((x.per && x.per[0]) ? (x.per[0].capH || 0) : 0); }, 0);
-      tbl.appendChild(h('tr', { class: 'clickable', onclick: function () { if (self.opsApp) self.opsApp.go('lines', lid); else self.openObj('line', lid, 'ops'); } }, h('td', null, h('span', { class: 'swatch', style: { background: AX.line(L), marginRight: '6px' } }), L.name), h('td', null, String(av)), h('td', { class: nd > av ? 'bad' : '' }, String(nd)), h('td', { class: oldBy.get(lid) ? 'bad' : '' }, String(oldBy.get(lid) || 0)), h('td', null, o && o.mode === 'manual' ? '手动' : '智能'), h('td', null, avgSeats > 0 ? U.fmtInt(avgSeats) + ' 人' : '—'), h('td', null, peakCapH > 0 ? U.fmtInt(peakCapH) + ' 人/时' : '—')));
+      tbl.appendChild(h('tr', { class: 'clickable', onclick: function () { if (self.opsApp) self.opsApp.go('lines', lid); else self.openObj('line', lid, 'ops'); } }, h('td', null, h('span', { class: 'swatch', style: { background: AX.line(L), marginRight: '6px' } }), L.name), h('td', null, String(av)), h('td', { class: nd > av ? 'bad' : '' }, String(nd)), h('td', { class: oldBy.get(lid) ? 'bad' : '' }, String(oldBy.get(lid) || 0)), h('td', null, o && o.mode === 'manual' ? '手动' : '智能'), h('td', null, avgSeats > 0 ? U.fmtInt(avgSeats) + ' 人' : '—'), h('td', null, peakCapH > 0 ? U.fmtInt(peakCapH) + ' 人/时' : '—'), h('td', null, carsLimit > 0 ? carsLimit + ' 节' : '—')));
     }
     el.appendChild(h('div', { class: 'tbl-wrap' }, tbl));
+    if (blockedLines.length) el.appendChild(h('div', { class: 'callout bad', style: { marginTop: '6px' }, 'data-testid': 'fleet-blocked-hint' }, '编组受阻：' + blockedLines.map(function (x) { return x.name + ' ' + x.n + ' 列'; }).join('、') + ' 的编组超过站台可停节数，无法上线；升级沿线站台，或把这些列车调往其他线路/出售。'));
     el.appendChild(h('div', { class: 'fl-h fo-svc-head', style: { marginTop: '10px' } }, h('span', { class: 'grow' }, '车辆段'),
       h('button', { class: 'btn sm', onclick: function () { self.showTrainShop(null, null, '车辆段', 8); } }, ic('plus', 14), '购买入库'),
       h('button', { class: 'btn sm primary', onclick: function () { self.showFleetAlloc(); } }, ic('train', 14), '智能分配')));
