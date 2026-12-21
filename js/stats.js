@@ -9,9 +9,10 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
+  let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
 
   function pal() { return AX.enabled() ? AX.palette() : PALETTE[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']; }
   function game() { return ui && ui.g ? ui.g() : CM.game; }
@@ -739,13 +740,63 @@
     el.appendChild(hb);
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- 换乘 A-B 对比（#4 剩余项）：复用 Journey.plan(g, A, B, {per}) 的只读出行查询 ----------
+  function pageCompare(g, el) {
+    const net = g.model && g.model.net, C = net && net.C, list = (C && C.stations) || [], J = CM.Journey;
+    if (!J || typeof J.plan !== 'function' || list.length < 2) {
+      el.appendChild(h('div', { class: 'chart-grid' }, hbarChart({ title: '换乘 A-B 对比', sub: '选择两座车站，比较地铁（含换乘）、开车、公交与步行', icon: 'route', items: [], fmt: function (v) { return String(v); }, empty: list.length < 2 ? '还没有可比较的车站：先建一条至少 2 站的线路。' : '当前版本没有 Journey 查询。' })));
+      return;
+    }
+    const valid = function (v) { return v !== '' && list[+v] != null; };
+    if (!valid(cmpA)) cmpA = '0';
+    if (!valid(cmpB)) cmpB = list.length > 1 ? '1' : '0';
+    const idxA = +cmpA, idxB = +cmpB;
+    const selOpts = function (sel) { return list.map(function (s, i) { return h('option', { value: String(i), selected: i === +sel }, (s.name || s.id || ('站' + i))); }); };
+    const row = h('div', { class: 'row', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end', margin: '4px 0 8px' } },
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '起点 A'), h('select', { 'data-testid': 'cmp-a', onchange: function (e) { cmpA = e.target.value; renderBody(g, true, true); } }, selOpts(cmpA))),
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '终点 B'), h('select', { 'data-testid': 'cmp-b', onchange: function (e) { cmpB = e.target.value; renderBody(g, true, true); } }, selOpts(cmpB))),
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '时段'), h('select', { 'data-testid': 'cmp-period', onchange: function (e) { cmpPer = +e.target.value; renderBody(g, true, true); } }, [['早高峰', 0], ['平峰', 1], ['晚高峰', 2], ['夜间', 3]].map(function (o) { return h('option', { value: String(o[1]), selected: cmpPer === o[1] }, o[0]); }))),
+      h('button', { class: 'btn sm', type: 'button', onclick: function () { const t = cmpA; cmpA = cmpB; cmpB = t; renderBody(g, true, true); } }, '⇄ 交换 A/B'));
+    el.appendChild(row);
+    const a = list[idxA], b = list[idxB];
+    if (idxA === idxB) { el.appendChild(h('div', { class: 'callout' }, '起点和终点是同一座车站，请选择不同的两站。')); return; }
+    let out = null;
+    try { out = J.plan(g, { x: a.x, y: a.y }, { x: b.x, y: b.y }, { per: cmpPer }); } catch (e) { out = null; }
+    if (!out || out.ok === false) { el.appendChild(h('div', { class: 'callout warn' }, '暂时无法计算：' + ((out && out.why) || '出行数据尚未就绪，请等交通模型完成后重试。'))); return; }
+    const km = out.km || 0, m = out.metro, car = out.car, bus = out.bus, walk = out.walk;
+    const card = function (icon, badge, label, value, unit, note) { return kpi({ icon: icon, badge: badge, label: label, value: value, unit: unit, vals: [], note: note }); };
+    const grid = h('div', { class: 'kpi-grid' });
+    grid.append(
+      card('metro', m ? 'b-teal' : 'b-slate', '地铁（含换乘）', m ? U.fmtNum(m.min, 1) : '—', m ? '分钟' : '', m ? ('换乘 ' + Math.max(0, m.xfers) + ' 次 · 票价 ' + U.fmtNum(m.fare || 0, 1) + ' 元') : (out.why || '无地铁方案')),
+      card('car', 'b-orange', '开车', car ? U.fmtNum(car.min, 1) : '—', car ? '分钟' : '', car ? ('行驶 ' + U.fmtNum(car.km, 1) + ' km · 成本 ' + U.fmtNum(car.cost || 0, 1) + ' 元') : ''),
+      card('people', 'b-blue', '公交', bus ? U.fmtNum(bus.min, 1) : '—', bus ? '分钟' : '', bus ? (bus.name || '背景公交') : ''),
+      card('station', 'b-slate', '步行', U.fmtNum(walk.min, 1), '分钟', '直线 ×1.3 / 步行速度')
+    );
+    el.appendChild(grid);
+    el.appendChild(h('div', { class: 'small muted', style: { margin: '4px 0 2px' } }, 'A ' + (a.name || '') + ' → B ' + (b.name || '') + ' · 直线 ' + U.fmtNum(km, 1) + ' km · 当前时段 ' + ['早高峰', '平峰', '晚高峰', '夜间'][cmpPer] + (out.share != null ? ' · 估算地铁分担 ' + U.fmtPct(out.share, 0) : '')));
+    if (m) {
+      const legs = m.legs || [];
+      const box = h('div', { class: 'chart-card' }, h('h3', null, '地铁方案 · 逐段行程'), h('div', { style: { padding: '4px 2px', lineHeight: '1.7' } }, legs.map(function (l) {
+        if (l.k === 'ride') return h('div', null, '🚆 乘车 ' + (l.label || '') + '：' + (l.from || '') + ' → ' + (l.to || '') + ' · ' + U.fmtNum(l.min, 1) + ' 分钟 · ' + l.stops + ' 站 · ' + U.fmtNum(l.km, 1) + ' km');
+        if (l.k === 'wait') return h('div', { class: 'muted' }, '⏱ 候车 ' + (l.st || '') + '：' + U.fmtNum(l.min, 1) + ' 分钟 · ' + (l.label || ''));
+        if (l.k === 'xfer') return h('div', { class: 'muted' }, '🔁 换乘 ' + (l.st || '') + (l.to ? ' → ' + l.to : '') + '：' + U.fmtNum(l.min, 1) + ' 分钟' + (l.label ? ' · ' + l.label : ''));
+        if (l.k === 'walk') return h('div', { class: 'muted' }, '🚶 步行 ' + (l.to ? '到 ' + l.to : '') + '：' + U.fmtNum(l.min, 1) + ' 分钟');
+        if (l.k === 'delay') return h('div', { class: 'muted' }, '＋ ' + (l.label || '额外耗时') + '：' + U.fmtNum(l.min, 1) + ' 分钟');
+        return null;
+      }).filter(Boolean)));
+      box.appendChild(h('div', { class: 'note' }, '地铁方案合计 ' + U.fmtNum(m.min, 1) + ' 分钟 = 步行 ' + U.fmtNum(m.walk, 1) + ' + 候车 ' + U.fmtNum(m.wait, 1) + ' + 乘车 ' + U.fmtNum(m.ride, 1) + ' + 换乘 ' + U.fmtNum(m.xfer, 1) + ' + 其他 ' + U.fmtNum(m.delay, 1) + ' 分钟；票价 ' + U.fmtNum(m.fare || 0, 1) + ' 元；换乘 ' + Math.max(0, m.xfers) + ' 次。'));
+      el.appendChild(box);
+    }
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
     traits: '特色来自这座城市的真实情况；数值是游戏设定，不代表真实数据。',
     econ: '每年 1 月结算上一年；参考数据为全国或地区口径。',
     daily: '每天 24:00 日结成功后记录一条（客流为当日模拟结果，票款/运营成本为当日结算值；自由建造模式不记账）；最多保留 730 天。',
+    compare: '基于当前线网的只读出行查询（Journey.plan）：时段影响班次与候车；方案为模型估算，不代表某个真实乘客的路径，不写存档。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
@@ -819,6 +870,7 @@
     if (tab === 'review') return 'rev|' + (g.cityReview ? g.cityReview.when + '|' + (g.cityReview.thumb ? 1 : 0) : 0) + '|' + th;
     if (tab === 'econ') return 'ec|' + g.clock.y + '-' + g.clock.m + '|' + (g.macro ? g.macro.rec.length + '|' + g.macro.gv : '') + '|' + th;
     if (tab === 'daily') return 'dl|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.dailyHistory ? g.dailyHistory.length : 0) + '|' + dailyRange + '|' + th;
+    if (tab === 'compare') return 'cmp|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.netVersion + '|' + (g.model ? g.model.version : 0) + '|' + cmpA + '|' + cmpB + '|' + cmpPer + '|' + th;
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
   function redrawCharts() { for (const d of charts) d(); }
