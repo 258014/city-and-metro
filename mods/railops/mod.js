@@ -913,6 +913,7 @@
         stationIds: primary ? primary.stIds.slice() : [],
         stationNames: primary ? primary.stationNames.slice() : [],
         routeCount: lr.length,
+        holdMode: line.holdMode || '',
         routes: lr.slice(0, 48)
       });
     }

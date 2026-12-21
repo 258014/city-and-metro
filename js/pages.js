@@ -116,6 +116,19 @@
     this.rerenderPage && this.rerenderPage();
     this.toast && this.toast(v ? '已设置跨线贯通交路（A 终点与 B 一端共站、同制式才生效）' : '已取消跨线贯通', 'info');
   };
+  // 待避线配置持久化（F3 前置，宿主直改，仅配置/推演口径，不影响宿主仿真）：line.holdMode
+  UI.prototype.setLineHoldMode = function (lid, mode) {
+    const g = this.g(); if (!g || !g.net.lines[lid]) return;
+    const ok = ['both', 'separate', 'up', 'down', 'none'];
+    const v = ok.indexOf(mode) >= 0 ? mode : '';
+    if ((g.net.lines[lid].holdMode || '') === v) return;
+    if (v) patchDisplay(g, 'lines', lid, { holdMode: v }); else { patchDisplay(g, 'lines', lid, { holdMode: undefined }); try { delete g.net.lines[lid].holdMode; } catch (e) {} }
+    const cs = [g.compiled, g.model && g.model.net];
+    for (const C of cs) if (C && C.C && C.C.net && C.C.net.lines && C.C.net.lines[lid]) { if (v) C.C.net.lines[lid].holdMode = v; else try { delete C.C.net.lines[lid].holdMode; } catch (e) {} }
+    this.markUnsaved(); this.scheduleAutosave();
+    this.rerenderPage && this.rerenderPage();
+    this.toast && this.toast(v ? '已保存 待避线配置（RailOps ATS 推演默认读取）' : '已清除 待避线配置', 'info');
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -953,6 +966,12 @@
             h('option', { value: '', selected: !thId }, '不贯通'),
             partnerIds.map(function (x) { return h('option', { value: x, selected: thId === x }, (g.net.lines[x].name || x)); })),
           h('span', { class: 'tiny muted' }, thId ? ('已贯通 → ' + ((g.net.lines[thId] && g.net.lines[thId].name) || thId)) : '需同制式、本线终点与对方线路一端共站')));
+        const hmo = line.holdMode || '';
+        const hmoOpts = [['', '未配置'], ['both', '双向共用'], ['separate', '上下行独立'], ['up', '仅上行'], ['down', '仅下行'], ['none', '无待避线']];
+        el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', margin: '0 0 4px' } },
+          h('span', { class: 'small muted' }, '待避线（推演配置）'),
+          h('select', { 'data-testid': 'line-hold-mode', onchange: function (e) { self.setLineHoldMode(lid, e.target.value); } }, hmoOpts.map(function (o) { return h('option', { value: o[0], selected: hmo === o[0] }, o[1]); })),
+          h('span', { class: 'tiny muted' }, hmo ? '已保存；RailOps ATS 页默认读取本配置（仍可手动改预览）' : '不设置时 ATS 页按预览默认「双向共用」；仅配置/推演口径，不改宿主仿真')));
       }
     }
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }

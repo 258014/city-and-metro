@@ -493,7 +493,7 @@
     "js/netreplay.js": "835b29d355810eda4e9d5ef8a9c67a46f34972a7ae005de41252b64f8cc11fa2",
     "js/news.js": "459ca6788e4e7b4c015f2571da85416366e324fc3afcb56bc150e276fbc6af77",
     "js/opsapp.js": "f5b3dfa047028dcdab1812e6392af7a6016e1b63d7b23e7fb9c397684f5ce456",
-    "js/pages.js": "cc4d320adbff37b88b51c3de6fca8ca2032927db817d0a71dc8111c7be761873",
+    "js/pages.js": "6c3be982217b2d77bc5028a144652f2388512b1ef8e7d2ba797af3a31dfbd4bf",
     "js/quick.js": "25d496192368851083498f4970f2144a99f34cd6bafacf7032220bf8f753db2e",
     "js/rail-view.js": "7b923c25d1f77e1c12d6ece782e4f8d85d16ac823da7734049ba36fe52a0e0a7",
     "js/render-core.js": "412baa9cef0234076e50100294f64d4bf37b1976189bea590dc5fa43a6593fba",
@@ -543,7 +543,7 @@
     "licenses/Simple-Icons-CC0-1.0.txt": "9046848b63a5c92bff14e4accca80bd987e0623b74adf9226ce5198d312b79d5",
     "mods/railops/board/ats/ats-core.js": "7cec9b024ce78f9d3e76d746a411c8c4080e56d7f1a4852c5a69eb03702233c3",
     "mods/railops/board/ats/ats.css": "8b27d96eb93466cd6ce2aff1a3d88e8a4513c4ba34c96b7d49fccc072a6454d7",
-    "mods/railops/board/ats/ats.js": "671e34fdeb21e83c443e5ac7f2b96c6ea80418b45747bac3e156ac29901f16bb",
+    "mods/railops/board/ats/ats.js": "9653b8d75bae74f95de7285c88d86a4cf6bf232cd4f7f07d171dafa4914f608c",
     "mods/railops/board/ats/index.html": "47065c1bd903f006167876e433f9a95c45c7263f07ce46b4b7ba6bb5c6f1f34a",
     "mods/railops/board/board.css": "2edbbb48bce79862f27a08d65445a6bf8fa2fc00616a0ecaf51b3712f3b55aa4",
     "mods/railops/board/board.js": "437af687a864709d45c6c385f3ba78c808967d5131f4d1f0c815188def885a60",
@@ -573,6 +573,6 @@
     "mods/railops/board/traffic/traffic.css": "527b542069edaaf5774c80a2d84275714f0015baa7ad7da2fd0e6d009cea6290",
     "mods/railops/board/traffic/traffic.js": "705a728aae95b9c1460b86e425169777d24b066f4798ecb83565ea5dabc22557",
     "mods/railops/mod.css": "1212c61d3bcef2d77e9925e4843a2805dbf0dbafd9810f5061f95f3c63331a8b",
-    "mods/railops/mod.js": "9a3f4fd1f8dbec082a9ef37bb459be7e1a0ab8632c75b42d87c6aa0df0547d3c"
+    "mods/railops/mod.js": "8ea4e5ce8284d7df18f3ed6158551ced9b28b97e407c9e9771b5e50fd1c41bc9"
   }
 }

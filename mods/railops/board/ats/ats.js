@@ -14,6 +14,7 @@
   var expIdx = -1;
   var board = null;
   var filterMode = 'all';
+  var holdTouched = false;   // 用户手动改过待避线后，不再用宿主 line.holdMode 覆盖
   var pinnedPair = '';
   var pinnedTrain = '';
   var hoverTrain = null; // { type: 'local'|'express', code }
@@ -69,6 +70,7 @@
 
     els['ats-line'].addEventListener('change', function () {
       selectedLineId = this.value;
+      holdTouched = false;
       baseIdx = -1; expIdx = -1;
       candidates = AT.listCandidates(hostState, selectedLineId);
       rebuildBaseOptions();
@@ -95,7 +97,7 @@
     ['ats-start', 'ats-end', 'ats-margin'].forEach(function (id) {
       els[id].addEventListener('change', function () { render(); });
     });
-    els['ats-hold-mode'].addEventListener('change', function () { render(); });
+    els['ats-hold-mode'].addEventListener('change', function () { holdTouched = true; render(); });
     els['ats-history-clear'].addEventListener('click', function () {
       historyList = [];
       saveHistory();
@@ -251,6 +253,7 @@
       return '<option value="' + esc(ln.id) + '">' + esc(ln.name || ('线路 ' + ln.num)) + suffix + '</option>';
     }).join('');
     sel.value = selectedLineId;
+    if (!holdTouched) { for (var hi = 0; hi < ls.length; hi++) if (ls[hi].id === selectedLineId && ls[hi].holdMode) { els['ats-hold-mode'].value = ls[hi].holdMode; break; } }
 
     candidates = AT.listCandidates(hostState, selectedLineId);
     var prevBase = baseIdx;
