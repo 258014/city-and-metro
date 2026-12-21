@@ -74,6 +74,20 @@
     this.markUnsaved(); this.scheduleAutosave();
     this.rerenderPage && this.rerenderPage();
   };
+  // 重联解编（#14）：line.coupling = 'on' 时有效编组/定员 ×2（需站台支持双倍编组）；'off' 解编
+  UI.prototype.setLineCoupling = function (lid, on) {
+    const g = this.g(); if (!g || !g.net.lines[lid]) return;
+    const val = on ? 'on' : 'off';
+    if ((g.net.lines[lid].coupling || 'off') === val) return;
+    patchDisplay(g, 'lines', lid, { coupling: val });
+    const cs = [g.compiled, g.model && g.model.net];
+    for (const C of cs) if (C && C.C && C.C.net && C.C.net.lines && C.C.net.lines[lid]) C.C.net.lines[lid].coupling = val;
+    if (g.draft && g.draft.net && g.draft.net.lines[lid]) g.draft.net.lines[lid].coupling = val;
+    if (g.fleet) g.fleet.ver = (g.fleet.ver || 0) + 1;   // F.plan 缓存失效
+    if (g.model && g.model.applyFleet) g.model.applyFleet();
+    this.markUnsaved(); this.scheduleAutosave();
+    this.rerenderPage && this.rerenderPage();
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -879,6 +893,11 @@
           h('span', { class: 'small muted' }, '备用车'),
           h('span', { style: { display: 'inline-flex', gap: '4px' } }, [0, 1, 2, 3, 4].map(sbBtn)),
           h('span', { class: 'tiny muted' }, sb > 0 ? ('高峰运力不足时自动从车辆段闲置列车中最多投入 ' + sb + ' 列') : '关闭')));
+        const cpOn = line.coupling === 'on' || line.coupling === true || line.coupling === 'allDay';
+        el.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', margin: '0 0 4px' } },
+          h('span', { class: 'small muted' }, '重联解编'),
+          h('button', { class: 'btn sm' + (cpOn ? ' primary' : ''), type: 'button', title: '有效编组与单列定员 ×2（需站台能停双倍编组）；再点一次解编', onclick: function () { self.setLineCoupling(lid, !cpOn); } }, cpOn ? '已重联 · 点击解编' : '重联（双编组）'),
+          h('span', { class: 'tiny muted' }, cpOn ? '当前有效编组/定员 ×2（全日）' : '关闭：按原编组运行')));
       }
     }
     if (tab === 'ops') { this.lineOpsTab(el, lid); return { title: line.name, el: el, highlightLine: lid, titleEdit: { value: line.name, max: 14, apply: function (v) { self.setLineLook(lid, { name: v }); } }, badgeClick: function (e) { if (CM.Quick) CM.Quick.popColor(lid, e.currentTarget); }, badgeTip: '改颜色' }; }

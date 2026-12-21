@@ -385,6 +385,9 @@
       }
       if (nd === 1) { fp.avail[1] = fp.avail[0]; fp.units[1] = fp.units[0]; }
       if (n) { fp.cap = cap / n; fp.cars = cars / n; fp.opsF = ops / n * (rt.opsK || 1); }
+      // 重联解编（#14，借 CityRail coupling 口径）：line.coupling === 'on' / true 且站台能停双倍编组时，有效编组与定员 ×2（off = 解编）
+      const cpl = (g.net.lines && g.net.lines[rt.lineId]) || (C.net && C.net.lines && C.net.lines[rt.lineId]);
+      if (cpl && (cpl.coupling === 'on' || cpl.coupling === true || cpl.coupling === 'allDay') && n > 0 && fp.cars * 2 <= rt.cars + 1e-9) { fp.cap = fp.cap * 2; fp.cars = fp.cars * 2; fp.coupled = true; }
       const schedules = manual.get(rt.lineId);
       if (schedules) {
         fp.manual = [0, 1].map(function (d) { const s = schedules[F.svcId(rt, rt.loop ? d : 0)]; return [0, 1, 2, 3].map(function (p) { return s && s[p] != null ? Math.min(s[p], fp.avail[d]) : fp.avail[d]; }); });
