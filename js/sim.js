@@ -2832,6 +2832,9 @@
                 }
               }
             }
+            // 活动日专列（#18）：临时加开 0–8 列专列压缩班距（频率 ÷ max(0.58, 1−0.05×列数)）
+            const evN = Math.min(8, Math.max(0, Math.round(Number(rt.line && rt.line.eventExtra) || 0)));
+            if (evN > 0 && f > 0) f = Math.min(mc.fMax, f / Math.max(0.58, 1 - 0.05 * evN));
             P.freqDir[k] = f; if (nd === 1) { P.freqDir[k + 1] = f; P.needDir[k + 1] = need; }
           }
           P.freq[r] = nd === 2 ? (P.freqDir[2 * r] + P.freqDir[2 * r + 1]) / 2 : P.freqDir[2 * r];
@@ -3585,6 +3588,8 @@
               }
             }
           }
+          const evN = Math.min(8, Math.max(0, Math.round(Number(rt.line && rt.line.eventExtra) || 0)));
+          if (evN > 0 && f > 0) f = Math.min(mc.fMax, f / Math.max(0.58, 1 - 0.05 * evN));
           if ((P.freqDir[k] > 0) !== (f > 0)) flipped = true;
           P.freqDir[k] = f; if (nd === 1) P.freqDir[k + 1] = f;
         }
