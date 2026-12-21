@@ -9,7 +9,7 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['atsLedger', 'ATS 方案台账', 'book'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
@@ -952,7 +952,43 @@
     el.appendChild(snap);
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- F10 ATS 推演记录 → 宿主本地方案台账（读 RailOps localStorage key，只读展示 / 导出 / 清空） ----------
+  function pageAtsLedger(g, el) {
+    const KEY = 'railops.ats.history.v1';
+    let list = [];
+    try { const raw = localStorage.getItem(KEY); const arr = raw ? JSON.parse(raw) : []; if (Array.isArray(arr)) list = arr.filter(function (x) { return x && typeof x === 'object'; }); } catch (e) { list = []; }
+    const box = h('div', { class: 'chart-card' });
+    box.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '6px' } },
+      h('b', null, 'ATS 本地方案台账'), h('span', { class: 'tiny muted', 'data-testid': 'ats-ledger-count' }, '共 ' + list.length + ' 条 · 最新在上 · 仅本机 localStorage'),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn sm', type: 'button', 'data-testid': 'ats-ledger-export', onclick: function () {
+        try {
+          if (!CM.Export) { ui && ui.toast && ui.toast('导出组件未加载', 'bad'); return; }
+          if (!list.length) { ui && ui.toast && ui.toast('台账为空，没有可导出的记录', 'warn'); return; }
+          const rows = [['日期时间', '线路', '慢车交路', '快车/区间车交路', '方向·时段', '运营窗口', '待避线', '待避次数', '越行次数', '冲突次数', '双向占用冲突', '最大单次待避', '跨日']];
+          list.slice().reverse().forEach(function (x) { rows.push([(x.date || '') + ' ' + (x.time || ''), x.line || '', x.base || '', x.exp || '', (x.dirText || '') + ' · ' + (x.periodLabel || ''), x.windowText || '', x.holdModeLabel || '', x.wait == null ? '' : x.wait, x.pass == null ? '' : x.pass, x.conflict == null ? '' : x.conflict, x.cross == null ? '' : x.cross, x.maxWait || '', x.crossDay ? '是' : '']); });
+          CM.Export.download(CM.Export.fileName('城市与地铁-ATS方案台账', 'csv'), CM.Export.toCsv(rows), 'text/csv;charset=utf-8');
+          ui && ui.toast && ui.toast('已导出 ATS 方案台账 CSV', 'good');
+        } catch (e) { ui && ui.toast && ui.toast('导出失败：' + ((e && e.message) || e), 'bad'); }
+      } }, '导出 CSV'),
+      h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'ats-ledger-clear', onclick: function () {
+        const doClear = function () { try { localStorage.removeItem(KEY); } catch (e) {} ui && ui.toast && ui.toast('已清空 ATS 推演记录', 'info'); renderBody(g, false, true); };
+        if (ui && ui.confirm) ui.confirm('清空 ATS 推演记录？', '只清空本机浏览器 localStorage 中 RailOps ATS 页的推演记录（' + KEY + '），不影响游戏存档；清空后不可恢复。', '清空', doClear, true, 'book'); else doClear();
+      } }, '清空记录')));
+    if (!list.length) {
+      box.appendChild(h('div', { class: 'note' }, '还没有 ATS 推演记录：在右下角「运行图」浮层 →「ATS 越行待避」页做一次推演后，会自动留存在这里（最多 60 条）。'));
+      el.appendChild(h('div', { class: 'chart-grid' }, box));
+      return;
+    }
+    const tbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'ats-ledger-table' }, h('tr', null, ['日期时间', '线路', '慢车 → 快车交路', '方向 · 时段', '运营窗口', '待避线', '待避', '越行', '冲突', '最大单次待避'].map(function (x) { return h('th', null, x); })));
+    list.slice().reverse().forEach(function (x) {
+      tbl.appendChild(h('tr', null, h('td', null, (x.date || '') + ' ' + (x.time || '')), h('td', null, x.line || ''), h('td', { class: 'tp-td-left' }, (x.base || '') + ' → ' + (x.exp || '')), h('td', null, (x.dirText || '') + ' · ' + (x.periodLabel || '')), h('td', null, x.windowText || ''), h('td', null, x.holdModeLabel || ''), h('td', null, String(x.wait == null ? '' : x.wait)), h('td', null, String(x.pass == null ? '' : x.pass)), h('td', { class: x.conflict > 0 ? 'bad' : '' }, String(x.conflict == null ? '' : x.conflict) + (x.cross > 0 ? '（双向 ' + x.cross + '）' : '') + (x.crossDay ? ' · 次日' : '')), h('td', null, x.maxWait || '')));
+    });
+    box.appendChild(h('div', { class: 'tbl-wrap' }, tbl));
+    el.appendChild(h('div', { class: 'chart-grid' }, box));
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, atsLedger: pageAtsLedger, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
@@ -962,6 +998,7 @@
     compare: '基于当前线网的只读出行查询（Journey.plan）：时段影响班次与候车；方案为模型估算，不代表某个真实乘客的路径，不写存档。',
     trafficDiag: '只读诊断：断面 = 宿主 model.live.per[时段].load ÷ (方向频率 × 单列定员)；OD 为「小区→步行范围内最近站」聚合口径（非精确站间 OD）；站厅瓶颈取 stDailyWk 工作日常态日 + stRatio/stBottleneck，利用率分档为展示口径。',
     actualMap: '实测运行图：来自宿主 CM.agents 真实运行列车的 1.5 秒采样（仅本页会话内存，不写存档）；横轴时间，纵轴沿所选交路的站序位置；只记录本次打开城市后的运行片段，暂停/重开/切城会中断或清空。',
+    atsLedger: '本机浏览器 localStorage（RailOps ATS 推演记录 key: railops.ats.history.v1，最多 60 条·最新在上）的只读台账：做一次 ATS 越行待避推演后自动留存；清空只清这个 key，不影响游戏存档；清除浏览器站点数据会丢失。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
@@ -1039,6 +1076,7 @@
     if (tab === 'compare') return 'cmp|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.netVersion + '|' + (g.model ? g.model.version : 0) + '|' + cmpA + '|' + cmpB + '|' + cmpPer + '|' + th;
     if (tab === 'trafficDiag') return 'td|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model ? g.model.version : 0) + '|' + g.netVersion + '|' + tdRoute + '|' + tdPer + '|' + tdDir + '|' + (g.model.dailyStale ? 0 : 1) + '|' + th;
     if (tab === 'actualMap') return 'thm|' + g.netVersion + '|' + thRoute + '|' + (CM.TrainHistory ? CM.TrainHistory.count() : 0) + '|' + th;
+    if (tab === 'atsLedger') { let raw = ''; try { raw = localStorage.getItem('railops.ats.history.v1') || ''; } catch (e) {} return 'atl|' + raw.length + '|' + raw.slice(-40) + '|' + th; }
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
   function redrawCharts() { for (const d of charts) d(); }
