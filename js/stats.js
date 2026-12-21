@@ -9,10 +9,11 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
+  let tdRoute = '', tdPer = 0, tdDir = 0;   // 客流诊断：线路交路索引 / 时段 / 方向
 
   function pal() { return AX.enabled() ? AX.palette() : PALETTE[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light']; }
   function game() { return ui && ui.g ? ui.g() : CM.game; }
@@ -789,7 +790,106 @@
     }
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- 客流诊断（F1）：断面满载 + OD 流向榜 + 站厅瓶颈，复用宿主 model 数据只读 ----------
+  function pageTrafficDiag(g, el) {
+    const net = g.model && g.model.net, C = net && net.C, m = g.model;
+    if (!C || !C.routes || !C.routes.length) {
+      el.appendChild(h('div', { class: 'chart-grid' }, hbarChart({ title: '客流诊断', sub: '断面满载 / OD 流向 / 站厅瓶颈', icon: 'people', items: [], fmt: function (v) { return String(v); }, empty: '还没有运营中的线路：先建一条至少 2 站的线路并通车后，这里会出现断面与站厅诊断。' })));
+      return;
+    }
+    const res = m.live || (typeof m.resultsFor === 'function' ? m.resultsFor(m.dayType) : null);
+    const per = res && res.per;
+    if (!per || !per[0] || !per[0].load) { el.appendChild(h('div', { class: 'callout warn' }, '交通模型尚未就绪：等客流数据计算完成后这里会显示诊断。')); return; }
+    const routes = C.routes;
+    const ri = (tdRoute !== '' && +tdRoute >= 0 && +tdRoute < routes.length) ? +tdRoute : 0;
+    if (String(ri) !== tdRoute) tdRoute = String(ri);
+    const rt = routes[ri], re = net.rideEdge && net.rideEdge[ri], nSt = rt.stIdx ? rt.stIdx.length : 0;
+    if (!re || nSt < 2) { el.appendChild(h('div', { class: 'callout warn' }, '这条交路还没有可用的区间数据。')); return; }
+    const lineName = (rt.line && rt.line.name) || rt.label || '';
+    // --- summary ---
+    let maxLf = 0, maxAt = '';
+    for (let r = 0; r < routes.length; r++) {
+      const rr = routes[r], rre = net.rideEdge && net.rideEdge[r]; if (!rre) continue;
+      const cp = m.capOf ? m.capOf(r, net) : rr.cap;
+      for (let p = 0; p < 4; p++) { const pp = per[p]; if (!pp || !pp.load) continue; for (let q = 0; q < rre.length; q++) { const e = rre[q]; const load = pp.load[e] || 0; if (!(load > 0)) continue; const ff = CM.Model.dirFreq ? (CM.Model.dirFreq(pp, net, r, rr.loop ? (q & 1) : 0) || 0) : (pp.freq && pp.freq[r]) || 0; const lf = load / Math.max(1, ff * cp); if (lf > maxLf) { maxLf = lf; const rn = rr.line && rr.line.name || rr.label || ''; maxAt = rn; } } } }
+    const daily = (m.daily || {});
+    const sd = m.dailyStale ? null : (m.stDailyWk || m.stDaily);
+    let over = 0, stationCnt = 0;
+    if (sd && sd.inn) { for (let i = 0; i < C.stations.length; i++) { const tot = (sd.inn[i] || 0) + (sd.out[i] || 0) + (sd.xfer[i] || 0); if (tot <= 0) continue; stationCnt++; const ratio = CM.Model.stRatio ? CM.Model.stRatio(sd, i, C) : 0; if (ratio >= 1) over++; } }
+    const grid = h('div', { class: 'kpi-grid' });
+    const card = function (icon, badge, label, value, unit, note) { return kpi({ icon: icon, badge: badge, label: label, value: value, unit: unit, vals: [], note: note }); };
+    grid.append(
+      card('people', 'b-teal', '地铁分担率', U.fmtPct(daily.metroShare || 0, 1), '', '日均地铁出行 ' + U.fmtPeople(Math.round(daily.metro || 0)) + ' / 总出行 ' + U.fmtPeople(Math.round(daily.trips || 0))),
+      card('train', maxLf > 1 ? 'b-red' : (maxLf > 0.8 ? 'b-orange' : 'b-green'), '最大断面满载（全日/四时段）', U.fmtPct(maxLf, 0), '', maxAt ? ('出现在 ' + maxAt) : '暂无断面数据'),
+      card('station', over > 0 ? 'b-red' : 'b-slate', '超负荷车站（≥100%）', String(over), '站', '运营车站 ' + stationCnt + ' / 共 ' + C.stations.length + ' 站'),
+      card('route', 'b-blue', '线路 / 交路', String(new Set(routes.map(function (r) { return r.lineId; })).size) + ' 线', '', routes.length + ' 条交路 · 数据口径：' + (m.dayType === 'we' ? '周末' : '工作日') + '（模型结果）')
+    );
+    el.appendChild(grid);
+    // --- route / period / direction controls ---
+    const dirName = function (v) { return rt.loop ? (v ? '逆行' : '顺行') : (v ? '下行' : '上行'); };
+    const selRoute = h('select', { 'data-testid': 'td-route', onchange: function (e) { tdRoute = e.target.value; renderBody(g, true, true); } }, routes.map(function (r, i) { return h('option', { value: String(i), selected: i === ri }, ((r.line && r.line.name) || r.label || ('交路 ' + i)) + (r.label && r.line && r.label !== r.line.name ? ' · ' + r.label : '')); }));
+    const selPer = h('select', { 'data-testid': 'td-period', onchange: function (e) { tdPer = +e.target.value; renderBody(g, true, true); } }, [['早高峰', 0], ['平峰', 1], ['晚高峰', 2], ['夜间', 3]].map(function (o) { return h('option', { value: String(o[1]), selected: tdPer === o[1] }, o[0]); }));
+    const selDir = h('select', { 'data-testid': 'td-dir', onchange: function (e) { tdDir = +e.target.value; renderBody(g, true, true); } }, [['0'], ['1']].map(function (o) { return h('option', { value: o[0], selected: tdDir === +o[0] }, dirName(+o[0])); }));
+    el.appendChild(h('div', { class: 'row', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end', margin: '6px 0 6px' } },
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '线路 / 交路'), selRoute),
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '时段'), selPer),
+      h('label', { class: 'field' }, h('span', { class: 'tiny muted' }, '方向'), selDir),
+      h('span', { class: 'tiny muted' }, lineName + ' · ' + ['早高峰', '平峰', '晚高峰', '夜间'][tdPer] + ' · ' + dirName(tdDir) + (rt.loop ? '（环线）' : ''))));
+    // --- section loads for selected route/period/dir ---
+    const P0 = per[tdPer];
+    const f = CM.Model.dirFreq ? (CM.Model.dirFreq(P0, net, ri, rt.loop ? tdDir : 0) || 0) : ((P0 && P0.freq && P0.freq[ri]) || 0);
+    const cap = m.capOf ? m.capOf(ri, net) : rt.cap;
+    const segList = [];
+    const nameAt = function (k) { const st = C.stations[rt.stIdx[k]] || {}; return st.name || st.id || ('站' + k); };
+    if (rt.loop) {
+      if (tdDir === 0) { for (let k = 0; k < nSt; k++) segList.push({ from: nameAt(k), to: nameAt((k + 1) % nSt), e: re[2 * k] }); }
+      else { const order = [0]; for (let k = nSt - 1; k >= 1; k--) order.push(k); for (let j = 0; j < nSt; j++) { const fromI = order[j], toI = order[(j + 1) % nSt]; segList.push({ from: nameAt(fromI), to: nameAt(toI), e: re[2 * toI + 1] }); } }
+    } else if (tdDir === 0) { for (let k = 0; k < nSt - 1; k++) segList.push({ from: nameAt(k), to: nameAt(k + 1), e: re[2 * k] }); }
+    else { for (let k = nSt - 2; k >= 0; k--) segList.push({ from: nameAt(k + 1), to: nameAt(k), e: re[2 * k + 1] }); }
+    const segTbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'td-sections' }, h('tr', null, ['区间', '断面客流(人/时)', '频率(列/时)', '单列定员(人)', '运能(人/时)', '满载率'].map(function (x) { return h('th', null, x); })));
+    for (const sg of segList) {
+      const load = (P0.load && P0.load[sg.e]) || 0, capH = f * cap, lf = load / Math.max(1, capH);
+      segTbl.appendChild(h('tr', null, h('td', { class: 'tp-td-left' }, sg.from + ' → ' + sg.to), h('td', null, U.fmtInt(load)), h('td', null, U.fmtNum(f, 1)), h('td', null, U.fmtInt(cap)), h('td', null, U.fmtInt(capH)), h('td', { class: lf > 1 ? 'bad' : (lf > 0.8 ? 'warn' : '') }, U.fmtPct(lf, 0) + (lf > 1 ? ' 超载' : (lf > 0.8 ? ' 拥挤' : '')))));
+    }
+    el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, '区间断面满载 · ' + lineName + ' · ' + ['早高峰', '平峰', '晚高峰', '夜间'][tdPer] + ' · ' + dirName(tdDir)), h('div', { class: 'tbl-wrap' }, segTbl), h('div', { class: 'note' }, '断面客流 = 宿主 model.live.per[时段].load[边]（人/时）；频率 = 该方向发车频率；满载率 = 断面客流 ÷ 运能。' + (f > 0 ? '' : ' 当前方向停运（f=0）。')))));
+    // --- OD flows (zone -> nearest station aggregation) ---
+    let odTop = [], odTotal = 0, odPairCount = 0;
+    try {
+      const od = m.od;
+      if (od && od.start && od.dest && od.t && m.zCx && m.zCy && C.stations.length) {
+        const Z = Number(m.Z) || 0, cfg = (window.CFG || (CM && CM.CFG) || {});
+        let WALK = 4.5; try { WALK = (Number(cfg.walk && cfg.walk.maxAccessM) || 750) / (Number(cfg.CELL_M) || 100); } catch (eW) {}
+        const zoneStation = new Int16Array(Z);
+        for (let z = 0; z < Z; z++) { const zx = Number(m.zCx[z]) || 0, zy = Number(m.zCy[z]) || 0; let best = WALK, bi = -1; for (let sj = 0; sj < C.stations.length; sj++) { const sst = C.stations[sj]; const dx = (Number(sst.x) || 0) - zx, dy = (Number(sst.y) || 0) - zy; const dist = Math.sqrt(dx * dx + dy * dy); if (dist < best) { best = dist; bi = sj; } } zoneStation[z] = bi >= 0 ? bi : -1; }
+        const NQ = Array.isArray(od.t) ? od.t.length : 0, pairMap = {};
+        for (let oz = 0; oz < Z; oz++) { const so = zoneStation[oz]; if (so < 0) continue; const k0 = Number(od.start[oz]) || 0, k1 = Number(od.start[oz + 1]) || 0; for (let kk = k0; kk < k1; kk++) { const dz = Number(od.dest[kk]); if (!(dz >= 0 && dz < Z)) continue; const sdz = zoneStation[dz]; if (sdz < 0 || sdz === so) continue; let v = 0; for (let q = 0; q < NQ; q++) { const arr = od.t[q]; if (arr) v += Number(arr[kk]) || 0; } if (!(v > 0)) continue; const key = so + '|' + sdz; if (!pairMap[key]) { pairMap[key] = { f: so, t: sdz, v: 0 }; odPairCount++; } pairMap[key].v += v; odTotal += v; } }
+        odTop = Object.keys(pairMap).map(function (k) { return pairMap[k]; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 15).map(function (x) { return { from: (C.stations[x.f] || {}).name || '', to: (C.stations[x.t] || {}).name || '', v: Math.round(x.v), share: odTotal > 0 ? x.v / odTotal : 0 }; });
+      }
+    } catch (eOd) { odTop = []; }
+    const odTbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'td-od' }, h('tr', null, ['#', '起点站', '终点站', '日出行需求(人次)', '占比'].map(function (x) { return h('th', null, x); })));
+    if (!odTop.length) odTbl.appendChild(h('tr', null, h('td', { colspan: '5', class: 'tiny muted' }, '暂无 OD 数据（模型未就绪或车站附近没有小区）。')));
+    odTop.forEach(function (x, i) { odTbl.appendChild(h('tr', null, h('td', null, String(i + 1)), h('td', null, x.from), h('td', null, x.to), h('td', null, U.fmtInt(x.v)), h('td', null, U.fmtPct(x.share, 1)))); });
+    el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, 'OD 流向榜（前 15 · 小区→最近站聚合）'), h('div', { class: 'tbl-wrap' }, odTbl), h('div', { class: 'note' }, odTop.length ? ('共 ' + odPairCount + ' 对站间流向 · 需求合计 ' + U.fmtPeople(Math.round(odTotal)) + ' 人次/日。口径：宿主 model.od 的小区级出行（6 类目的合计）按「小区→步行范围内最近站点」聚合，是 mod/宿主展示用的聚合口径，不是精确站间 OD。') : '宿主 model.od 未提供可用小区 OD。'))));
+    // --- station hall bottlenecks ---
+    const stRows = [];
+    if (sd && sd.inn) for (let i = 0; i < C.stations.length; i++) {
+      const inn = sd.inn[i] || 0, out = sd.out[i] || 0, xf = sd.xfer[i] || 0, tot = inn + out + xf; if (!(tot > 0)) continue;
+      const ratio = CM.Model.stRatio ? (CM.Model.stRatio(sd, i, C) || 0) : 0;
+      let worst = '';
+      try { if (CM.Model.stBottleneck) { const bn = CM.Model.stBottleneck(sd, i, C); if (bn && bn.worst) worst = bn.worst.kind; } } catch (eB) {}
+      if (!worst) { const gC = (C.capG && C.capG[i]) || 0, xC = (C.capX && C.capX[i]) || 0, pC = (C.capP && C.capP[i]) || 0; let rr = -1; if ((sd.gate && sd.gate[i] / Math.max(1, gC)) > rr) { rr = sd.gate[i] / Math.max(1, gC); worst = 'gate'; } if (sd.xp && (sd.xp[i] || 0) / Math.max(1, xC) > rr) { rr = (sd.xp[i] || 0) / Math.max(1, xC); worst = 'xfer'; } if (sd.plat && (sd.plat[i] || 0) / Math.max(1, pC) > rr) { rr = (sd.plat[i] || 0) / Math.max(1, pC); worst = 'plat'; } }
+      const kindName = { gate: '进出站闸机', xfer: '换乘', plat: '站台' }[worst] || '—';
+      const st = C.stations[i] || {}; let ln = ''; try { const lnMap = (g.net && g.net.lines) || (net.lines) || {}; ln = Array.from((C.stationLines && C.stationLines[i]) || []).map(function (lid) { return (lnMap[lid] && lnMap[lid].name) || lid; }).join(' / '); } catch (eS) {}
+      stRows.push({ i: i, name: st.name || ('站' + i), lines: ln, inn: inn, out: out, xf: xf, tot: tot, peak: sd.peak ? (sd.peak[i] || 0) : 0, ratio: ratio, worst: kindName });
+    }
+    stRows.sort(function (a, b) { return b.ratio - a.ratio; });
+    const stTbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'td-stations' }, h('tr', null, ['车站', '线路', '日进站', '日出站', '日换乘', '日合计', '高峰小时', '综合利用率', '最紧环节'].map(function (x) { return h('th', null, x); })));
+    if (!stRows.length) stTbl.appendChild(h('tr', null, h('td', { colspan: '9', class: 'tiny muted' }, '暂无站厅数据（模型未就绪或无客流）。')));
+    stRows.slice(0, 15).forEach(function (x) { stTbl.appendChild(h('tr', null, h('td', { class: 'tp-td-left' }, x.name), h('td', null, x.lines), h('td', null, U.fmtPeople(Math.round(x.inn))), h('td', null, U.fmtPeople(Math.round(x.out))), h('td', null, U.fmtPeople(Math.round(x.xf))), h('td', null, U.fmtPeople(Math.round(x.tot))), h('td', null, U.fmtInt(Math.round(x.peak))), h('td', { class: x.ratio > 1 ? 'bad' : (x.ratio > 0.8 ? 'warn' : '') }, U.fmtPct(x.ratio, 0)), h('td', null, x.worst))); });
+    el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, '站厅瓶颈（按综合利用率·前 15 站）'), h('div', { class: 'tbl-wrap' }, stTbl), h('div', { class: 'note' }, '数据：宿主 stDailyWk（工作日常态日汇总）；综合利用率取 进出站 / 换乘 / 站台 三项里最紧的一项（CM.Model.stRatio / stBottleneck）；利用率分档为宿主展示口径，>80% 标黄、≥100% 标红。'))));
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
@@ -797,6 +897,7 @@
     econ: '每年 1 月结算上一年；参考数据为全国或地区口径。',
     daily: '每天 24:00 日结成功后记录一条（客流为当日模拟结果，票款/运营成本为当日结算值；自由建造模式不记账）；最多保留 730 天。',
     compare: '基于当前线网的只读出行查询（Journey.plan）：时段影响班次与候车；方案为模型估算，不代表某个真实乘客的路径，不写存档。',
+    trafficDiag: '只读诊断：断面 = 宿主 model.live.per[时段].load ÷ (方向频率 × 单列定员)；OD 为「小区→步行范围内最近站」聚合口径（非精确站间 OD）；站厅瓶颈取 stDailyWk 工作日常态日 + stRatio/stBottleneck，利用率分档为展示口径。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
@@ -872,6 +973,7 @@
     if (tab === 'econ') return 'ec|' + g.clock.y + '-' + g.clock.m + '|' + (g.macro ? g.macro.rec.length + '|' + g.macro.gv : '') + '|' + th;
     if (tab === 'daily') return 'dl|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.dailyHistory ? g.dailyHistory.length : 0) + '|' + dailyRange + '|' + th;
     if (tab === 'compare') return 'cmp|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.netVersion + '|' + (g.model ? g.model.version : 0) + '|' + cmpA + '|' + cmpB + '|' + cmpPer + '|' + th;
+    if (tab === 'trafficDiag') return 'td|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model ? g.model.version : 0) + '|' + g.netVersion + '|' + tdRoute + '|' + tdPer + '|' + tdDir + '|' + (g.model.dailyStale ? 0 : 1) + '|' + th;
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
   function redrawCharts() { for (const d of charts) d(); }
