@@ -31,9 +31,11 @@
     const blob = (content instanceof Blob) ? content : new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    a.href = url; a.download = name; a.style.display = 'none';
+    (document.body || document.documentElement).appendChild(a);
+    a.click();
+    // 与 RailOps export-core 一致：点击后短暂保留隐藏锚点再移除/回收，避免个别 WebView 取消尚在排队的 blob 下载。
+    setTimeout(function () { try { a.remove(); URL.revokeObjectURL(url); } catch (e) { /* 忽略 */ } }, 1500);
   }
   CM.Export = { csvCell: csvCell, toCsv: toCsv, stamp: stamp, safeName: safeName, fileName: fileName, download: download };
 })(window.CM);

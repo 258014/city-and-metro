@@ -1030,7 +1030,7 @@
   };
 
   // ---------- 外框：窗口与标签只建一次；切换标签或刷新数据只替换内容区（不重播入场动画，图表同步绘制，不闪动） ----------
-  let win = null, tabBtns = {}, tabInd = null;
+  let win = null, tabBtns = {}, tabInd = null, pngBtn = null;
   function build() {
     const root = ui.statsEl;
     root.innerHTML = '';
@@ -1042,8 +1042,10 @@
       const b = h('button', { role: 'tab', 'data-silent': '1', onclick: function () { go(t[0]); } }, CM.icon(t[2]), h('span', null, t[1]));
       tabBtns[t[0]] = b; tabs.appendChild(b);
     }
+    pngBtn = h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'stats-export-png', title: '导出实测运行图 PNG（含标题、样本口径与时间）', onclick: function () { exportPng(); } }, '导出 PNG');
     const head = h('div', { class: 'stats-head' }, h('span', { class: 'badge b-blue' }, CM.icon('chart')), h('h2', null, '城市统计'), tabs, h('div', { class: 'grow' }),
       h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'stats-open-guide', title: '运营分析口径说明（实测/推演、断面、待避线、月账）', onclick: function () { openGuide(); } }, '口径说明'),
+      pngBtn,
       h('button', { class: 'btn sm', type: 'button', 'data-testid': 'stats-export-csv', title: '导出当前页 CSV', onclick: function () { exportCsv(); } }, '导出 CSV'),
       h('button', { class: 'hbtn', 'data-tip': '关闭', 'data-key': 'Esc', onclick: function () { Stats.close(); } }, CM.icon('close')));
     body = h('div', { class: 'stats-body' });
@@ -1076,6 +1078,7 @@
     const st = keepScroll ? body.scrollTop : 0;
     body.replaceChildren(page);
     body.dataset.tab = tab;
+    if (pngBtn) pngBtn.style.display = (tab === 'actualMap' && page.querySelector('canvas[data-testid="th-chart"]')) ? '' : 'none';
     redrawCharts();
     body.scrollTop = st;
     sig = signature(g);
@@ -1127,6 +1130,70 @@
   function openGuide() {
     Stats.close();
     if (ui && ui.openPage) ui.openPage('help', 'analytics', { root: true });
+  }
+
+  // ---------- F5：实测运行图 → PNG 合成（标题 + 采样口径 + Canvas 像素，不画悬停层） ----------
+  function exportPng() {
+    const g = game(); if (!g) return;
+    const toast = function (msg, kind) { ui && ui.toast && ui.toast(msg, kind); };
+    const E = CM.Export;
+    if (!E || typeof E.download !== 'function' || typeof E.fileName !== 'function') { toast('导出组件未加载', 'bad'); return; }
+    if (tab !== 'actualMap') { toast('当前页没有可导出的图形：PNG 仅用于实测运行图', 'warn'); return; }
+    const pageEl = body && body.querySelector('.stats-page');
+    const src = pageEl && pageEl.querySelector('canvas[data-testid="th-chart"]');
+    if (!src || !src.width || !src.height) { toast('还没有足够的运行采样：让城市运行几秒（至少 2 条样本）再导出', 'warn'); return; }
+    const TH = CM.TrainHistory, samples = TH && TH.samples ? TH.samples() : [];
+    const C = g.model && g.model.net && g.model.net.C, routes = (C && C.routes) || [];
+    const rt = routes[+thRoute] || routes[0];
+    if (!rt || samples.length < 2) { toast('还没有足够的运行采样，暂时不能合成 PNG', 'warn'); return; }
+    const lineName = (rt.line && rt.line.name) || rt.label || '线路';
+    const routeLabel = rt.label && rt.label !== lineName ? rt.label : '';
+    const cityName = (g.city && (g.city.name || g.city.cityName)) || g.mapId || '';
+    const pad2 = function (n) { n = Math.floor(Number(n) || 0); return n < 10 ? '0' + n : '' + n; };
+    const clk = g.clock || {}, minute = Number(clk.minute) || 0;
+    const gameTime = (clk.y || '') + '-' + pad2(clk.m) + '-' + pad2(clk.d) + ' ' + pad2(minute / 60) + ':' + pad2(minute % 60);
+    const t0 = Number(samples[0].absMin) || 0, t1 = Number(samples[samples.length - 1].absMin) || 0;
+    const span = Math.max(0, t1 - t0);
+    const seen = {};
+    let trainCount = 0;
+    for (const s of samples) for (const tr of (s.trains || [])) { if (tr[1] === (+thRoute) && !seen[tr[0]]) { seen[tr[0]] = 1; trainCount++; } }
+    // 纯像素合成：不截图、不读 DOM 样式；900×340 Canvas 以 1:1 放入 932 宽卡片，离线 WebView 可直接 toBlob。
+    const pad = 16, headH = 86, footH = 34;
+    const bodyW = Math.max(src.width, 900);
+    const W = bodyW + pad * 2, H = headH + src.height + footH;
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d');
+    if (!ctx) { toast('当前设备不支持 Canvas，无法导出 PNG', 'bad'); return; }
+    const FONT = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    const title = '城市与地铁 · 实测运行图 · ' + lineName + (routeLabel ? ' · ' + routeLabel : '');
+    ctx.fillStyle = '#17263d'; ctx.font = '600 16px ' + FONT;
+    ctx.fillText(title, pad, 13);
+    ctx.fillStyle = '#5d6c82'; ctx.font = '12px ' + FONT;
+    ctx.fillText('城市 ' + (cityName || '—') + ' · 游戏时间 ' + gameTime + ' · 样本 ' + samples.length + ' 条 · 覆盖 ' + U.fmtNum(span, 1) + ' 模拟分钟 · ' + trainCount + ' 列有轨迹', pad, 39);
+    ctx.fillText('只读实测：宿主 CM.agents 每 1.5 秒采样（仅本次会话内存，不写存档）· 导出于 ' + new Date().toLocaleString(), pad, 60);
+    // 图表上方细线，保持白底打印/分享清晰
+    ctx.strokeStyle = '#d9e3ee'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, headH - 4); ctx.lineTo(W - pad, headH - 4); ctx.stroke();
+    ctx.drawImage(src, pad, headH);
+    ctx.fillStyle = '#8b9bab'; ctx.font = '11.5px ' + FONT; ctx.textBaseline = 'middle';
+    ctx.fillText('横轴=游戏时间 · 纵轴=沿「' + lineName + '」的站序位置（自下而上）· 实测来自真实运行列车，不是时刻表推演', pad, headH + src.height + footH / 2);
+    const filename = E.fileName('城市与地铁-' + (cityName ? cityName + '-' : '') + '实测运行图-' + lineName + (routeLabel ? '-' + routeLabel : ''), 'png', new Date());
+    const finish = function (blob) {
+      if (!blob || !blob.size) { toast('PNG 合成失败：没有生成图像数据', 'bad'); return; }
+      try { E.download(filename, blob, 'image/png'); toast('已导出 ' + filename + '（' + Math.max(1, Math.round(blob.size / 1024)) + ' KB）', 'good'); }
+      catch (err) { toast('PNG 导出失败：' + ((err && err.message) || err), 'bad'); }
+    };
+    try {
+      if (out.toBlob) out.toBlob(function (blob) { finish(blob); }, 'image/png');
+      else {
+        // 极旧 WebView 没有 toBlob：把 dataURL 的 base64 解码为真正的 PNG 字节再走同一下载桥。
+        const data = out.toDataURL('image/png'), bin = atob(data.slice(data.indexOf(',') + 1)), bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        finish(new Blob([bytes], { type: 'image/png' }));
+      }
+    } catch (err) { toast('PNG 合成失败：' + ((err && err.message) || err), 'bad'); }
   }
 
   // ---------- 导出当前页 CSV（#F5 导出中心） ----------
@@ -1200,6 +1267,7 @@
     redraw: function () { if (isOpen) render(); },
     tick: function () { const g = game(); if (!isOpen || !g) return; if (signature(g) !== sig) renderBody(g, false, true); },
     exportCsv: exportCsv,
+    exportPng: exportPng,
   };
   CM.Stats = Stats;
 })(window.CM);
