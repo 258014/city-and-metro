@@ -23,7 +23,7 @@
     trainVol: 0.7, ambVol: 0.6, // 列车音效、城市环境音（v2.0）
     autosave: true,
     hideSaveNote: false,
-    nightFast: true, peakSlow: false, curveMode: 'smooth',
+    nightFast: true, peakSlow: false, waitCapMin: 30, curveMode: 'smooth',
     grid: false, gridSnap: true,  // 视图工具及设置「游戏」页中的网格吸附
     gridUnit: 'km', scaleBar: true,
     keys: {},             // 自定义物理键位
@@ -56,6 +56,8 @@
   cur.brandEmblem = ['briefcase', 'train', 'metro', 'route', 'station', 'shield', 'star', 'globe', 'sparkle'].includes(cur.brandEmblem) ? cur.brandEmblem : 'briefcase';
   cur.stationCode = cur.stationCode === true;
   cur.brandLivery = cur.brandLivery === 'brand' ? 'brand' : 'line';
+  cur.waitCapMin = Number(cur.waitCapMin);
+  if ([15, 30, 45, 60].indexOf(cur.waitCapMin) < 0) cur.waitCapMin = 30;
   if (!['auto','standard','high'].includes(cur.gfx)) cur.gfx='auto';
   cur.immersive = cur.immersive === true;
   if (!['km', 'deg'].includes(cur.gridUnit)) cur.gridUnit = 'km';
@@ -85,6 +87,7 @@
       if (k === 'colorBlind' || k === 'immersive' || k === 'renderStats') v = v === true;
       if (k === 'recentColors') v = recent(v);
       if (k === 'detail') v = v === 'simple' ? 'simple' : 'pro';
+      if (k === 'waitCapMin') { v = Number(v); if ([15, 30, 45, 60].indexOf(v) < 0) v = 30; }
       if (cur[k] === v) return;
       cur[k] = v; save();
       Settings.apply(k);

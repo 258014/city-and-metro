@@ -309,8 +309,17 @@
       if (k === 'grid' || k === 'gridSnap' || k === 'peakSlow') self.renderToolbar();
       if (k === 'uiScale') { self.layoutHud(); requestAnimationFrame(function () { self.renderToolbar(); }); }
       if (k === 'theme') { self.renderThemeBtns(); if (AX.enabled()) { self.renderDock(); if (self.stack.length) self.rerenderPage(); } }
-      if (k === 'colorBlind') { self._toKey = null; self.renderToolOpts(); self.renderDock(); if (self.stack.length) self.rerenderPage(); }
-    });
+if (k === 'colorBlind') { self._toKey = null; self.renderToolOpts(); self.renderDock(); if (self.stack.length) self.rerenderPage(); }
+if (k === 'waitCapMin' && self.g()) {
+try {
+const g = self.g();
+if (g.model && g.model.wake) { g.model.wake(4); g.model.version++; }
+if (g.refreshTrafficImpact) g.refreshTrafficImpact();
+if (self.rerenderPage) self.rerenderPage();
+self.toast('候车软上限：' + v + ' 分钟，交通模型重新计算中', 'info');
+} catch (eWait) { /* 设置已保存，模型稍后重算 */ }
+}
+});
     this.renderThemeBtns();
   };
   // 消息与提示条（暂停提示、操作提示）位置固定（v2.3 玩家反馈：以前右侧面板滑入时整条向左挪）：
@@ -2995,8 +3004,9 @@
           row('save', '自动保存', toggle('autosave'), '暂停、每月结算与每次建设后自动保存'),
           group('时间'),
           row('clock', '停运时段快速掠过', toggle('nightFast'), '地铁停运的 00:00–06:00 按所选速度的 ' + CFG.time.nightFast + ' 倍推进，一天更快过去；结算与客流不受影响'),
-          row('hourglass', '高峰慢放', toggle('peakSlow'),'工作日早高峰（7–9 时）与晚高峰（17–19 时）自动按 1× 运行，高峰结束后恢复所选速度；也可在顶栏的更多倍速中' + (CM.Keys.hint('time.peakSlow') ? '（' + CM.Keys.hint('time.peakSlow') + '）' : '') + '切换'),
-          group('建设'),
+row('hourglass', '高峰慢放', toggle('peakSlow'),'工作日早高峰（7–9 时）与晚高峰（17–19 时）自动按 1× 运行，高峰结束后恢复所选速度；也可在顶栏的更多倍速中' + (CM.Keys.hint('time.peakSlow') ? '（' + CM.Keys.hint('time.peakSlow') + '）' : '') + '切换'),
+row('hourglass', '候车软上限', seg('waitCapMin', [[15, '15 分钟'], [30, '30 分钟（原版）'], [45, '45 分钟'], [60, '60 分钟']]), '站点/线路能力利用率超过 80% 后，路径选择里的排队候车延误逐渐增加；达到软上限后不再无限增长（保留限流含义）。默认 30 分钟与原版一致；只影响模型候车分钟，不改变实际运力与班次。修改后交通模型会重新计算'),
+group('建设'),
           row('graticule', '网格吸附', toggle('gridSnap'), '显示网格' + (CM.Keys.hint('view.grid') ? '（' + CM.Keys.hint('view.grid') + '）' : '') + '时，新车站、线路与转弯点落在网格交叉点'),
           row('graticule', '网格单位', seg('gridUnit', [['km', '公里网格'], ['deg', '经纬度网格']]), '公里网格是正方形，一格多远一目了然；经纬度网格按度数划分'),
           row('ruler', '地图比例尺', toggle('scaleBar'), '在地图边缘显示比例尺，随缩放变化')];

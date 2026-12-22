@@ -2372,6 +2372,8 @@
   // 排队延误（v3.7，分钟）：能力利用率 r 超过 free 开始排队，r = 1 时 at1，之后每超出 100% 加 slope，最多 max（限流）
   Model.queueMin = function (r) {
     const Q = CFG.metro.queue;
+    // 候车软上限（宿主排队延误曲线；设置 waitCapMin = 15/30/45/60，默认 30 与原版一致）
+    if (CM.WaitCore) return CM.WaitCore.queuePenalty(r, CM.WaitCore.policyFor(Q, CM.Settings && CM.Settings.get ? CM.Settings.get('waitCapMin') : Q.max));
     if (!(r > Q.free)) return 0;
     if (r <= 1) return Q.at1 * (r - Q.free) / (1 - Q.free);
     return Math.min(Q.max, Q.at1 + Q.slope * (r - 1));
