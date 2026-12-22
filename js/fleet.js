@@ -1352,7 +1352,9 @@
     const oldBy = F.oldByLine(g);
     // F6 车龄四档（借 RailOps fleet-core 的只读推演口径：正常 <50% · 定期检修关注 ≥50% · 临近寿命 ≥80% · 超龄 >100%）
     const bands = { normal: 0, attention: 0, near: 0, overdue: 0 };
-    for (const t of fl.trains) { const r = ageY(g, t) / Math.max(1, F.model(t.model).life); if (r > 1) bands.overdue++; else if (r >= 0.8) bands.near++; else if (r >= 0.5) bands.attention++; else bands.normal++; }
+    // F11：车龄分档抽到 js/analytics-core.js（纯函数 + Node 单测），浏览器仍走同一口径。
+    const ageBandOf = (CM.AnalyticsCore && CM.AnalyticsCore.ageBand) || function (age, life) { const rr = age / Math.max(1, life); return rr > 1 ? 'overdue' : (rr >= 0.8 ? 'near' : (rr >= 0.5 ? 'attention' : 'normal')); };
+    for (const t of fl.trains) { bands[ageBandOf(ageY(g, t), F.model(t.model).life)]++; }
     el.appendChild(h('div', { class: 'fo-sum', style: { marginTop: '6px' }, 'data-testid': 'fleet-age-bands' },
       h('div', null, h('small', null, '正常 <50%'), h('b', null, bands.normal + ' 列')),
       h('div', null, h('small', null, '定期检修关注 ≥50%'), h('b', { class: bands.attention ? 'warn' : '' }, bands.attention + ' 列')),

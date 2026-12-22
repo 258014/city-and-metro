@@ -3004,7 +3004,7 @@
   };
 
   // ======================== 页面：帮助 ========================
-  UI.prototype.page_help = function () {
+  UI.prototype.page_help = function (topic) {
     const el = h('div');
     el.appendChild(h('div', { class: 'row', style: { marginBottom: '8px' } }, this.guideBtn(null, '新手指南')));
     // 键位取自「设置 → 键位」（可自定义）
@@ -3037,6 +3037,21 @@
     el.appendChild(h('div', { class: 'note', style: { marginTop: '6px' } }, '山地风景区一般不能设站，但运营中的景点（如杭州灵隐寺、动物园）约 600 m 内可以建地下「景区站」。选中建站或绘线工具时，这些景点周围会用淡绿色标出可建范围（只含风景区内、不在水面上的部分）。在风景区内建站或铺设轨道需另付风景区环境保护费（车站按造价的一半、轨道按单价的 35%）。'));
     el.appendChild(h('h3', null, '经营与融资'));
     el.appendChild(this.econGuide());
+    // F11：运营分析口径说明（纯数据在 js/analytics-guide.js；入口仍在主菜单「操作说明」，统计页顶部也有直达按钮）
+    try {
+      const AG = CM.AnalyticsGuide;
+      if (AG && AG.sections && AG.sections.length) {
+        const wrap = h('div', { id: 'help-analytics', 'data-testid': 'help-analytics' });
+        wrap.appendChild(h('h3', null, AG.title || '运营分析口径说明'));
+        if (AG.intro) wrap.appendChild(h('div', { class: 'note', style: { marginBottom: '8px' } }, AG.intro));
+        for (const s of AG.sections) {
+          wrap.appendChild(this.sec('ag-' + s.id, s.title, s.sub || '', function () {
+            return h('ul', { class: 'guide-steps', 'data-guide-section': s.id }, (s.items || []).map(function (text) { return h('li', null, text); }));
+          }, topic === 'analytics' && s.id === (AG.sections[0] && AG.sections[0].id), s.icon || 'chart'));
+        }
+        el.appendChild(wrap);
+      }
+    } catch (eGuide) { /* 口径说明失败不影响原有操作说明 */ }
     return { title: '操作说明', el: el };
   };
   UI.prototype.page_data = function () { return { title: '数据说明', el: h('div', null, this.dataNote()) }; };

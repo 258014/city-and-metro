@@ -332,9 +332,10 @@
     (function () {
       const allLed = Array.isArray(E.ledger) ? E.ledger : [];
       const viewLed = finLedgerRange === 'all' ? allLed : allLed.slice(-12);
-      const incOf = function (r) { return { fare: r.fare || 0, grant: r.grant || 0, commerce: r.commerce || 0, other: (r.reward || 0) + (r.ppp || 0) + (r.fleetSale || 0) }; };
-      const sums = { fare: 0, grant: 0, commerce: 0, other: 0 }; for (const r of viewLed) { const x = incOf(r); sums.fare += x.fare; sums.grant += x.grant; sums.commerce += x.commerce; sums.other += x.other; }
-      const totInc = sums.fare + sums.grant + sums.commerce + sums.other;
+      // F11：收入构成 / 净额汇总走 js/analytics-core.js 的纯函数（与 Node 单测同源）。
+      const AC = CM.AnalyticsCore;
+      const incOf = function (r) { return AC.ledgerIncome(r); };
+      const credit = AC.summarizeLedger(viewLed), sums = credit.sums, totInc = credit.total;
       const pct = function (v) { return totInc > 0 ? v / totInc : 0; };
       const f8 = h('div', { class: 'chart-card', 'data-testid': 'fin-ledger-block' });
       f8.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '4px' } },
@@ -347,7 +348,7 @@
       f8.appendChild(bar);
       f8.appendChild(h('div', { class: 'tiny muted' }, '票款 ' + U.fmtPct(pct(sums.fare), 1) + ' · 财政拨款 ' + U.fmtPct(pct(sums.grant), 1) + ' · 商业开发 ' + U.fmtPct(pct(sums.commerce), 1) + ' · 其他收入 ' + U.fmtPct(pct(sums.other), 1)));
       const ft = h('table', { class: 'tbl fo-tbl', 'data-testid': 'fin-ledger-table' }, h('tr', null, ['月份', '票款', '财政拨款', '商业开发', '其他收入', '运营成本', '商业维护', '经营净额', '建设支出', '月末资金'].map(function (x) { return h('th', null, x); })));
-      const mkRow = function (r, cur) { const x = incOf(r); const net = (x.fare + x.grant + x.commerce + x.other) - (r.ops || 0) - (r.todCost || 0); return h('tr', null, h('td', null, r.y + '-' + (r.m < 10 ? '0' : '') + r.m + (cur ? '（进行中）' : '')), h('td', null, U.fmtNum(x.fare, 0)), h('td', null, U.fmtNum(x.grant, 0)), h('td', null, U.fmtNum(x.commerce, 0)), h('td', null, U.fmtNum(x.other, 0)), h('td', null, U.fmtNum(r.ops || 0, 0)), h('td', null, U.fmtNum(r.todCost || 0, 0)), h('td', { class: net < 0 ? 'bad' : '' }, U.fmtNum(net, 0)), h('td', null, U.fmtNum(r.build || 0, 0)), h('td', null, U.fmtNum(r.funds || 0, 0))); };
+      const mkRow = function (r, cur) { const x = incOf(r); const net = AC.ledgerNet(r); return h('tr', null, h('td', null, r.y + '-' + (r.m < 10 ? '0' : '') + r.m + (cur ? '（进行中）' : '')), h('td', null, U.fmtNum(x.fare, 0)), h('td', null, U.fmtNum(x.grant, 0)), h('td', null, U.fmtNum(x.commerce, 0)), h('td', null, U.fmtNum(x.other, 0)), h('td', null, U.fmtNum(r.ops || 0, 0)), h('td', null, U.fmtNum(r.todCost || 0, 0)), h('td', { class: net < 0 ? 'bad' : '' }, U.fmtNum(net, 0)), h('td', null, U.fmtNum(r.build || 0, 0)), h('td', null, U.fmtNum(r.funds || 0, 0))); };
       if (E.cur) ft.appendChild(mkRow(E.cur, true));
       viewLed.slice().reverse().forEach(function (r) { ft.appendChild(mkRow(r, false)); });
       f8.appendChild(h('div', { class: 'tbl-wrap' }, ft));
@@ -1042,6 +1043,7 @@
       tabBtns[t[0]] = b; tabs.appendChild(b);
     }
     const head = h('div', { class: 'stats-head' }, h('span', { class: 'badge b-blue' }, CM.icon('chart')), h('h2', null, '城市统计'), tabs, h('div', { class: 'grow' }),
+      h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'stats-open-guide', title: '运营分析口径说明（实测/推演、断面、待避线、月账）', onclick: function () { openGuide(); } }, '口径说明'),
       h('button', { class: 'btn sm', type: 'button', 'data-testid': 'stats-export-csv', title: '导出当前页 CSV', onclick: function () { exportCsv(); } }, '导出 CSV'),
       h('button', { class: 'hbtn', 'data-tip': '关闭', 'data-key': 'Esc', onclick: function () { Stats.close(); } }, CM.icon('close')));
     body = h('div', { class: 'stats-body' });
@@ -1120,6 +1122,12 @@
     msFlip(e.key === 'ArrowRight' ? 1 : -1);
   }, true);
   function refresh(swap) { const g = game(); if (g && isOpen) renderBody(g, !!swap, false); }
+
+  // ---------- F11：统计页直达「操作说明 → 运营分析与导出 · 口径说明」 ----------
+  function openGuide() {
+    Stats.close();
+    if (ui && ui.openPage) ui.openPage('help', 'analytics', { root: true });
+  }
 
   // ---------- 导出当前页 CSV（#F5 导出中心） ----------
   function exportCsv() {

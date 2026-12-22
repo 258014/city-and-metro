@@ -33,6 +33,9 @@
   var trafficCacheKey = '';
   var trafficCacheData = null;
   var liveActive = false;      // 「实时列车」子页激活时为 true：提高轮询频率并采集 CM.agents 实时快照
+  var modalGuard = null;       // F11：浮层打开时的背景隔离快照（原生 inert；旧 WebView 回退 aria-hidden + tabindex）
+  var returnFocusEl = null;    // F11：打开浮层前的焦点，关闭时优先恢复到这里（找不到再回退到胶囊按钮）
+  var FOCUSABLE_SEL = 'a[href],button,input,select,textarea,iframe,[tabindex],[contenteditable="true"]';
   var POLL_MS = 800;
   var LIVE_POLL_MS = 500;
   var IDLE_POLL_MS = 1500;     // 面板关闭：只做轻量存在性检查，不再每 800ms 重建整份快照
@@ -1088,22 +1091,78 @@
     broadcast();
   }
 
+  function focusQuietly(el) {
+    if (!el || typeof el.focus !== 'function') return false;
+    try { el.focus({ preventScroll: true }); return true; } catch (e) { try { el.focus(); return true; } catch (e2) { return false; } }
+  }
+
+  function supportsInert(el) {
+    try { return !!el && ('inert' in el); } catch (e) { return false; }
+  }
+
+  // F11：模态背景隔离。支持 inert 的现代 WebView 直接屏蔽背景（焦点、点击、读屏树）；
+  // 旧 WebView（Android 6–10）没有 inert：逐元素 aria-hidden=true，并把可聚焦后代记为 tabindex=-1，
+  // 关闭时全部按原值恢复（只恢复本函数改过的节点）。
+  function applyModalGuard() {
+    if (modalGuard) return;
+    var body = document.body;
+    if (!body) return;
+    var guard = { inert: [], aria: [], tab: [] };
+    modalGuard = guard;
+    var kids = body.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (el === overlay || el.nodeType !== 1) continue;
+      if (supportsInert(el)) {
+        try { if (!el.inert) { el.inert = true; guard.inert.push(el); } } catch (eI) { /* 个别节点不可写时保持原状 */ }
+        continue;
+      }
+      try {
+        if (!el.hasAttribute('aria-hidden')) { el.setAttribute('aria-hidden', 'true'); guard.aria.push(el); }
+      } catch (eA) { /* 忽略 */ }
+      var fs = null;
+      try { fs = el.querySelectorAll ? el.querySelectorAll(FOCUSABLE_SEL) : null; } catch (eQ) { fs = null; }
+      if (!fs) continue;
+      for (var j = 0; j < fs.length; j++) {
+        var f = fs[j];
+        if (overlay && (f === overlay || overlay.contains(f))) continue;
+        var had = false, old = null;
+        try { had = f.hasAttribute('tabindex'); old = had ? f.getAttribute('tabindex') : null; f.setAttribute('tabindex', '-1'); } catch (eT) { continue; }
+        guard.tab.push({ el: f, had: had, old: old });
+      }
+    }
+  }
+
+  function releaseModalGuard() {
+    var g = modalGuard;
+    modalGuard = null;
+    if (!g) return;
+    for (var i = 0; i < g.inert.length; i++) { try { g.inert[i].inert = false; } catch (eI) { /* 忽略 */ } }
+    for (var j = 0; j < g.aria.length; j++) { try { g.aria[j].removeAttribute('aria-hidden'); } catch (eA) { /* 忽略 */ } }
+    for (var k = 0; k < g.tab.length; k++) {
+      var t = g.tab[k];
+      try { if (t.had) t.el.setAttribute('tabindex', t.old == null ? '' : t.old); else t.el.removeAttribute('tabindex'); } catch (eT) { /* 忽略 */ }
+    }
+  }
+
   function openPanel() {
     if (!document.body) return;
     if (!overlay) buildOverlay();
+    var closeBtn = document.getElementById('railopsClose');
+    if (open) { focusQuietly(closeBtn); return; }
+    var ae = document.activeElement;
+    returnFocusEl = (ae && ae !== document.body && ae !== document.documentElement) ? ae : null;
     open = true;
     overlay.hidden = false;
     overlay.classList.add('is-open');
+    applyModalGuard();
     // 关闭期间只做轻量检查；打开瞬间强制全量重读并恢复 800ms（实时 500ms）节奏
     stateSig = '\u0000';
     poll();
     schedulePoll(nextPollDelay());
     updateStatus();
     if (frameReady) postStateToFrame();
-    var closeBtn = document.getElementById('railopsClose');
-    if (closeBtn && closeBtn.focus) {
-      try { closeBtn.focus({ preventScroll: true }); } catch (e) { /* 忽略 */ }
-    }
+    focusQuietly(closeBtn);
   }
 
   function schedulePoll(delay) {
@@ -1116,20 +1175,31 @@
   }
 
   function closePanel() {
+    if (!open) return;
     open = false;
     liveActive = false;
     if (overlay) {
       overlay.hidden = true;
       overlay.classList.remove('is-open');
     }
+    releaseModalGuard();
     // 关闭时让内嵌页回到默认子标签（时刻表），并立刻刷新一次状态以清除 live 数据
     try {
       if (frame && frame.contentWindow) frame.contentWindow.postMessage({ source: 'railops-host', type: 'reset-sub' }, '*');
     } catch (e) { /* 忽略 */ }
     if (timer) schedulePoll(0);
-    if (fab && !fab.classList.contains('ro-hidden') && fab.focus) {
-      try { fab.focus({ preventScroll: true }); } catch (e) { /* 忽略 */ }
-    }
+    var target = returnFocusEl;
+    returnFocusEl = null;
+    if (target && target !== document.body && document.contains(target)) focusQuietly(target);
+    if (document.activeElement !== target && fab && !fab.classList.contains('ro-hidden')) focusQuietly(fab);
+  }
+
+  // 旧 WebView 兜底：即使有脚本/鼠标试图把焦点移到背景，也拉回模态内的关闭按钮。
+  function onFocusIn(ev) {
+    if (!open || !overlay || !ev || !ev.target) return;
+    if (ev.target === overlay || overlay.contains(ev.target)) return;
+    var closeBtn = document.getElementById('railopsClose');
+    if (closeBtn && ev.target !== closeBtn) focusQuietly(closeBtn);
   }
 
   function onKey(ev) {
@@ -1186,6 +1256,7 @@
     ensureDom();
     window.addEventListener('message', onMessage);
     document.addEventListener('keydown', onKey, true);
+    document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden && timer) schedulePoll(0);
     });
