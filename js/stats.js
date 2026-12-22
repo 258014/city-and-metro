@@ -9,7 +9,7 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['achievements', '奖章熟练度', 'trophy'], ['atsLedger', 'ATS 方案台账', 'book'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['achievements', '奖章熟练度', 'trophy'], ['civic', '城市营造', 'star'], ['atsLedger', 'ATS 方案台账', 'book'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
@@ -1113,7 +1113,7 @@
     el.appendChild(pg);
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, achievements: pageAchievements, atsLedger: pageAtsLedger, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, achievements: pageAchievements, civic: function (g, el) { if (CM.Civic) CM.Civic.render(g, el); }, atsLedger: pageAtsLedger, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
@@ -1124,6 +1124,7 @@
     trafficDiag: '只读诊断：断面 = 宿主 model.live.per[时段].load ÷ (方向频率 × 单列定员)；OD 为「小区→步行范围内最近站」聚合口径（非精确站间 OD）；站厅瓶颈取 stDailyWk 工作日常态日 + stRatio/stBottleneck，利用率分档为展示口径。',
     actualMap: '实测运行图：来自宿主 CM.agents 真实运行列车的 1.5 秒采样（仅本页会话内存，不写存档）；横轴时间，纵轴沿所选交路的站序位置；只记录本次打开城市后的运行片段，暂停/重开/切城会中断或清空。',
     achievements: '本地成就/奖章/熟练度：指标取本机历史最高快照（车站/线路/列车数、单日地铁客流峰值、满意度、盈利月数、地铁分担率），存 localStorage 的 ' + ((CM.ProgressionCore && CM.ProgressionCore.KEY) || 'citymetro.local.achievements.v1') + '；仅作荣誉展示，不发资金、不影响经营数值、不写游戏存档。借鉴 MetroPlus 规格里程碑分档思路，阈值/单位/熟练度为宿主重新设计。',
+    civic: '#18 地标玩家化（基础版）：可出资赞助尚未到历史年份且场地已成陆的地标抢先落成；成本 600 + 120×提前年数 万元（按 10 万取整），计入建设支出，标准模式扣资金、自由模式只记支出。落成后激活宿主 city.landmarkOn 与对应设施并重算客流。玩家发起填海工程尚未实现，填海仍按历史年份自动成陆。',
     atsLedger: '本机浏览器 localStorage（RailOps ATS 推演记录 key: railops.ats.history.v1，最多 60 条·最新在上）的只读台账：做一次 ATS 越行待避推演后自动留存；清空只清这个 key，不影响游戏存档；清除浏览器站点数据会丢失。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
@@ -1225,6 +1226,7 @@
     if (tab === 'trafficDiag') return 'td|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model ? g.model.version : 0) + '|' + g.netVersion + '|' + tdRoute + '|' + tdPer + '|' + tdDir + '|' + (g.model.dailyStale ? 0 : 1) + '|' + th;
     if (tab === 'actualMap') return 'thm|' + g.netVersion + '|' + thRoute + '|' + (CM.TrainHistory ? CM.TrainHistory.count() : 0) + '|' + th;
     if (tab === 'achievements') { const sp = (CM.ProgressionCore && CM.ProgressionCore.snapshotFromGame) ? CM.ProgressionCore.snapshotFromGame(g) : null; return 'ach|' + (sp ? Object.keys(sp).map(function (k) { return sp[k]; }).join(',') : '') + '|' + th; }
+    if (tab === 'civic') return 'civ|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.city.version + '|' + (g.city.geoVer || 0) + '|' + (g.econ ? Math.round(g.econ.funds || 0) : 0) + '|' + th;
     if (tab === 'atsLedger') { let raw = ''; try { raw = localStorage.getItem('railops.ats.history.v1') || ''; } catch (e) {} return 'atl|' + raw.length + '|' + raw.slice(-40) + '|' + th; }
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }

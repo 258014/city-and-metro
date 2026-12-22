@@ -261,6 +261,7 @@
   Fac.pax = function (f, yr) { return f.pax ? U.interp(f.pax, yr) * 1e4 * (CM.CFG.trips.hubBoost || 1) : 0; };
   // 吸引比例按 trips.facBoost 放大（v2.1 第二轮：设施出行需求整体偏少）；sim.js 中各目的的设施合计另有上限
   Fac.share = function (f, yr) { return f.w ? U.interp(f.w, yr) * (CM.CFG.trips.facBoost || 1) * (f.tour ? Fac.tourK(f, yr) : 1) : 0; };
+  Fac.data = function () { return D; };
   // 旅游景点（v3.0，设施 tour: true）：游客量随 DATA.tourism 的年份曲线起落，考古发现的展示另有限时倍数（traits.js Arch.facK）
   Fac.tourK = function (f, yr) { return (D.tourism ? U.interp(D.tourism, yr) : 1) * Fac.seasonK(yr) * (CM.Traits && CM.Traits.Arch ? CM.Traits.Arch.facK(f.id, yr) : 1); };
   // 旅游淡旺季（v3.8）：D.tourSeason 写 12 个月的游客倍数（全年平均约为 1），按当月取值；没有写的地图恒为 1。game.js trafficDue 在倍数明显变化的月份重算客流
