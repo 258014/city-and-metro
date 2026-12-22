@@ -35,16 +35,50 @@
     var h = CM.U.h, all = list(g), future = all.filter(function (x) { return !x.on && x.future; }).sort(function (a, b) { return a.year - b.year; });
     var box = h('div', { class: 'chart-card', 'data-testid': 'civic-landmarks' });
     box.appendChild(h('h3', null, '地标玩家化 · 赞助抢先落成'));
-    box.appendChild(h('div', { class: 'note' }, '地图自带地标按历史年份自动落成。现在你可以从「城市营造」出资赞助尚未落成、且场地已成陆的地标：成本 = 600 + 120 × 提前年数（万元，按 10 万取整），计入建设支出。落成后对应景点/设施立即生效并触发客流模型重算。填海仍按历史年份自动成陆；玩家发起填海工程暂未实现。'));
-    if (!future.length) { box.appendChild(h('div', { class: 'note' }, '当前没有可赞助的未来地标（可能已全部落成，或未来地标场地尚未成陆）。')); el.appendChild(h('div', { class: 'chart-grid' }, box)); return; }
+    box.appendChild(h('div', { class: 'note' }, '地图自带地标按历史年份自动落成。现在你可以从「城市营造」出资赞助尚未落成、且场地已成陆的地标：成本 = 600 + 120 × 提前年数（万元，按 10 万取整），计入建设支出。落成后对应景点/设施立即生效并触发客流模型重算。下方填海工程可出资提前下一批成陆。'));
+    if (!future.length) { box.appendChild(h('div', { class: 'note' }, '当前没有可赞助的未来地标（可能已全部落成，或未来地标场地尚未成陆）。')); } else {
     var tbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'civic-landmark-table' }, h('tr', null, ['地标', '历史年份', '提前', '赞助费用', '状态', '操作'].map(function (x) { return h('th', null, x); })));
     future.slice(0, 30).forEach(function (x) {
       tbl.appendChild(h('tr', { 'data-landmark': x.id }, h('td', { class: 'tp-td-left' }, x.name), h('td', null, String(x.year)), h('td', null, Math.max(0, x.year - g.clock.y) + ' 年'), h('td', null, x.cost + ' 万元'), h('td', null, x.landOK ? '可赞助' : '待成陆'), h('td', null, h('button', { class: 'btn sm', type: 'button', disabled: x.landOK ? null : true, 'data-testid': 'civic-sponsor', onclick: function () {
         var r = sponsor(g, x.k); if (CM.ui && CM.ui.toast) CM.ui.toast(r.ok ? '已赞助「' + r.name + '」提前落成（' + r.cost + ' 万元）' : r.error, r.ok ? 'good' : 'bad'); if (r.ok) { if (CM.ui.rerenderPage) CM.ui.rerenderPage(); var Stats = CM.Stats; if (Stats && Stats.isOpen && Stats.isOpen()) { try { Stats.redraw(); } catch (e) {} } }
       } }, '赞助落成'))));
     });
-    box.appendChild(h('div', { class: 'tbl-wrap' }, tbl)); el.appendChild(h('div', { class: 'chart-grid' }, box));
+    box.appendChild(h('div', { class: 'tbl-wrap' }, tbl)); }
+    // 玩家发起填海：把宿主下一批历史填海提前成陆（复用 city.applyReclaim，全部地形/保护由宿主完成）
+    var phases = reclaimPhases(g), rc = h('div', { class: 'chart-card', 'data-testid': 'civic-reclaim', style: { marginTop: '10px' } });
+    rc.appendChild(h('h3', null, '填海工程 · 出资提前下一批成陆'));
+    rc.appendChild(h('div', { class: 'note' }, '当前地图的历史填海项目由 terrainYear 推进。玩家可出资把最早一批待成陆项目提前到当前年份：成本 = 900 + 180 × 提前年数 + 120 × 项目数（万元，按 10 万取整），计入建设支出；调用宿主 applyReclaim 完整更新海域/陆地/用地/道路/地标保护，随后重算交通模型。'));
+    if (!phases.length) rc.appendChild(h('div', { class: 'note' }, '当前没有待成陆的填海批次（教程等无历史填海的 map，或已全部成陆）。'));
+    else { var p = phases[0]; rc.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }, 'data-phase-year': String(p.year) },
+      h('b', null, p.year + ' 年批次'), h('span', { class: 'tiny muted' }, p.items.map(function (r) { return r.name; }).join('、') + ' · 共 ' + p.items.length + ' 项'),
+      h('span', { class: 'tag', 'data-testid': 'civic-reclaim-cost' }, '赞助 ' + p.cost + ' 万元'),
+      h('button', { class: 'btn sm', type: 'button', 'data-testid': 'civic-reclaim-btn', onclick: function () {
+        var r = accelerateReclaim(g, p.year); if (CM.ui && CM.ui.toast) CM.ui.toast(r.ok ? '已出资 ' + r.cost + ' 万元，提前成陆：' + r.names.join('、') : r.error, r.ok ? 'good' : 'bad');
+        if (r.ok) { if (CM.ui.rerenderPage) CM.ui.rerenderPage(); var St = CM.Stats; if (St && St.isOpen && St.isOpen()) { try { St.redraw(); } catch (e) {} } }
+      } }, '提前成陆'))); }
+    box.appendChild(rc); el.appendChild(h('div', { class: 'chart-grid' }, box));
   }
-  CM.CivicCore = { sponsorCost: sponsorCost, list: list, sponsor: sponsor };
-  CM.Civic = { render: render, sponsor: sponsor, list: list };
+  function reclaimPhases(g) {
+    var F = CM.Fac, city = g && g.city, D = F && F.data ? F.data() : null; if (!city || !D || !D.reclaim) return [];
+    var by = {};
+    D.reclaim.forEach(function (r) { if (!(r.year > city.terrainYear)) return; (by[r.year] = by[r.year] || []).push(r); });
+    return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (y) { return { year: y, items: by[y], cost: reclaimCost(y, g.clock.y, by[y].length) }; });
+  }
+  function reclaimCost(year, now, count) { return Math.round((900 + 180 * Math.max(0, Number(year) - Number(now)) + 120 * Math.max(0, Number(count) || 0)) / 10) * 10; }
+  function accelerateReclaim(g, targetYear) {
+    var phases = reclaimPhases(g); if (!phases.length) return { ok: false, error: '没有待成陆的填海批次' };
+    var p = phases[0]; if (Number(targetYear) !== p.year) return { ok: false, error: '只能按顺序提前最早一批填海（' + p.year + ' 年）' };
+    var econ = g.econ, city = g.city; if (!econ || !econ.isFree && !econ.isFree()) { if (econ && !econ.isFree() && econ.funds < p.cost) return { ok: false, error: '资金不足：需要 ' + p.cost + ' 万元' }; }
+    if (!econ || !econ.spend) return { ok: false, error: '经济系统未就绪' };
+    if (!econ.isFree() && econ.funds < p.cost) return { ok: false, error: '资金不足：需要 ' + p.cost + ' 万元' };
+    econ.spend('construction', p.cost);
+    var done = city.applyReclaim(p.year) || [];
+    done.forEach(function (r) { try { if (g.logEvent) g.logEvent({ tag: r.tag || '营造', title: '提前填海：' + r.name, desc: r.desc || '玩家出资提前成陆。' }); } catch (e) {} try { if (g.emit) g.emit('toast', { kind: 'info', text: '提前填海成陆：' + r.name }); } catch (e2) {} try { if (CM.Milestones && CM.Milestones.onReclaim) CM.Milestones.onReclaim(g, r); } catch (e3) {} });
+    if (g.model && g.model.wake) { g.model.wake(4); g.model.version++; }
+    if (g.refreshTrafficImpact) { try { g.refreshTrafficImpact(); } catch (e4) {} }
+    if (CM.ui) { try { CM.ui.markUnsaved && CM.ui.markUnsaved(); CM.ui.scheduleAutosave && CM.ui.scheduleAutosave(); } catch (e5) {} }
+    return { ok: true, cost: p.cost, names: done.map(function (r) { return r.name; }), year: p.year };
+  }
+  CM.CivicCore = { sponsorCost: sponsorCost, list: list, sponsor: sponsor, reclaimPhases: reclaimPhases, reclaimCost: reclaimCost, accelerateReclaim: accelerateReclaim };
+  CM.Civic = { render: render, sponsor: sponsor, list: list, reclaimPhases: reclaimPhases, accelerateReclaim: accelerateReclaim };
 })(window.CM = window.CM || {});

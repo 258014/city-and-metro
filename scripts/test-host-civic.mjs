@@ -17,4 +17,14 @@ test('资金不足拒绝；自由模式也记支出但不检查余额；有效�
   const r=C.sponsor(g,0);assert.equal(r.ok,false);assert.ok(r.error.includes('资金不足'));assert.equal(city.landmarkOn[0],0);
   g.econ={isFree:()=>true,funds:0,spend(k,a){this.last=[k,a];}};const r2=C.sponsor(g,0);assert.equal(r2.ok,true);assert.deepEqual(g.econ.last,['construction',1560]);assert.equal(protectedK,0);
 });
+test('玩家填海：只列最早待成陆批次，成本随提前年数与项目数，按序提前并调用 applyReclaim',()=>{
+  let spent=null,called=null;
+  const city={terrainYear:2022,applyReclaim(y){called=y;city.terrainYear=y;return [{name:'甲片区',desc:'x'}];},version:0};let woke=0;
+  sandbox.window.CM.Fac={data:()=>({landmarks:[],reclaim:[{name:'旧',year:2020},{name:'甲片区',year:2030},{name:'乙片区',year:2030},{name:'丙片区',year:2035}]})};
+  const g={city,clock:{y:2026},econ:{isFree:()=>false,funds:5000,spend(k,a){spent=[k,a];this.funds-=a;}},model:{wake(){woke++;},version:0},logEvent(){},emit(){}};
+  const ph=C.reclaimPhases(g);assert.equal(ph.length,2);assert.equal(ph[0].year,2030);assert.equal(ph[0].items.length,2);assert.equal(ph[0].cost,C.reclaimCost(2030,2026,2));assert.equal(ph[0].cost,900+180*4+120*2);
+  assert.equal(C.accelerateReclaim(g,2035).ok,false);
+  const r=C.accelerateReclaim(g,2030);assert.equal(r.ok,true);assert.deepEqual(Array.from(r.names),['甲片区']);assert.equal(called,2030);assert.deepEqual(spent,['construction',1860]);assert.equal(woke,1);assert.equal(g.model.version,1);
+  g.econ.funds=10;const bad=C.accelerateReclaim(g,2035);assert.equal(bad.ok,false);assert.ok(bad.error.includes('资金不足'));
+});
 console.log('\n'+pass+' host civic tests passed');
