@@ -399,6 +399,7 @@
       }
 
       if (committed) {
+        if (CM.MaintenanceCore) CM.MaintenanceCore.advanceDay(this);
         const dr = this._pendingDailyRecord; this._pendingDailyRecord = null;
         if (dr) { if (!Array.isArray(this.dailyHistory)) this.dailyHistory = []; this.dailyHistory.push(dr); if (this.dailyHistory.length > 730) this.dailyHistory.shift(); }
         if (monthEnd && CM.Folks && this === CM.game) {
@@ -497,7 +498,7 @@
   Game.prototype.dayType = function () { return CM.Model.dayType(this.clock.y, this.clock.m, this.clock.d); };
   Game.prototype.endDay = function () {
     const dt = this.dayType();
-    this.econ.day(this.model.dailyFor(dt), this.compiled, this.clock.y, dt, CM.CityLink.dayIncome(this, dt), this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null);
+    this.econ.day(this.model.dailyFor(dt), this.compiled, this.clock.y, dt, CM.CityLink.dayIncome(this, dt), this.econ.cityAccounts ? CM.Guangfo.trafficWeights(this, dt) : null, this);
     // 车站商业开发（TOD，v2.3）：广告与商铺租金，按当天客流逐日计入非票务收入；v2.5 起逐日扣除开发后的运营与维护成本
     if (CM.TOD) { const v = CM.TOD.daily(this, dt); if (v.rev > 0) this.econ.income('commerce', v.rev, v.revBy); if (v.cost > 0) this.econ.spend('todCost', v.cost, v.costBy); }
     // 运营日报：先暂存，settleDay 确认整天/月初结算成功后才写入 dailyHistory（失败回滚不会留下脏记录）

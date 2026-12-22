@@ -112,11 +112,11 @@
 
   // 每日结算：票款与运营费用，按当天的日类型（工作日 / 周末）的模拟结果逐日累计（v1.9 起；之前按典型工作日）
   // cross：当天的跨境附加费（元，v2.7），计入票款，并单独记一笔供账目显示
-  Economy.prototype.day = function (daily, compiled, year, dt, cross, weights) {
+  Economy.prototype.day = function (daily, compiled, year, dt, cross, weights, game) {
     const crossWan = daily && daily.ready && cross > 0 ? cross / 10000 : 0;
     const fareWan = daily && daily.ready ? daily.fare / 10000 + crossWan : 0;
     if (crossWan) this.cur.crossFee = (this.cur.crossFee || 0) + crossWan;
-    const ops = this.dailyOps(daily, compiled, year);
+    const ops = this.dailyOps(daily, compiled, year, game);
     this.income('fare', fareWan, weights?.fare);
     this.spend('ops', ops, weights?.ops);
     this.cur.days++;
@@ -143,10 +143,13 @@
     if (byStation) costs.stations.forEach((cost, i) => { byStation[i] = cost * index; });
     return costs.total * index;
   };
-  Economy.prototype.dailyOps = function (daily, compiled, year) {
+  Economy.prototype.dailyOps = function (daily, compiled, year, game) {
     if (!daily || !compiled) return 0;
     const km = daily.carKmW ?? daily.carKm ?? 0;
-    return km * CFG.ops.carKmCost * this.opsIndex(year) + this.stationDailyOps(compiled, year);
+    const base = km * CFG.ops.carKmCost * this.opsIndex(year) + this.stationDailyOps(compiled, year);
+    // 维护档位：宿主基准费已含常规维护；节省/加强档只调整附加费（标准档为 0），见 maintenance-core.js。
+    if (game && CM.MaintenanceCore) return Math.max(0, base + CM.MaintenanceCore.totalDailyAdjustment(game) * this.opsIndex(year));
+    return base;
   };
 
   // 拨款与满意度调整（mods）：until 为最后一个生效的月份（含当月），N 个月的效果记为 ym + N − 1

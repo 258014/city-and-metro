@@ -129,6 +129,18 @@
     this.rerenderPage && this.rerenderPage();
     this.toast && this.toast(v ? '已保存 待避线配置（RailOps ATS 推演默认读取）' : '已清除 待避线配置', 'info');
   };
+  // 维护档位（MetroPlus 规格 9.4 借鉴）：line.maintLevel 0节省/1标准/2加强 + line.maintCond 状态；实际费用只在 Economy.day 加附加/减免。
+  UI.prototype.setLineMaintLevel = function (lid, level) {
+    const g = this.g(); if (!g || !g.net.lines[lid] || !CM.MaintenanceCore) return;
+    const lv = CM.MaintenanceCore.normalizeLevel(level), line = g.net.lines[lid];
+    if (CM.MaintenanceCore.normalizeLevel(line.maintLevel) === lv) return;
+    const st = CM.MaintenanceCore.status(g, lid);
+    patchDisplay(g, 'lines', lid, { maintLevel: lv, maintCond: st.cond });
+    const cs = [g.compiled, g.model && g.model.net];
+    for (const C of cs) if (C && C.C && C.C.net && C.C.net.lines && C.C.net.lines[lid]) { C.C.net.lines[lid].maintLevel = lv; if (!(Number(C.C.net.lines[lid].maintCond) > 0)) C.C.net.lines[lid].maintCond = st.cond; }
+    this.markUnsaved(); this.scheduleAutosave(); this.rerenderPage && this.rerenderPage();
+    this.toast && this.toast('维护档位：' + CM.MaintenanceCore.levelInfo(lv).name, 'info');
+  };
   UI.prototype.refreshStationLayers = function () {
     this.R._rev = this.R._todL = null;
     if (this.layer === 'tod') this.renderDock(true);
@@ -2253,7 +2265,7 @@
     group('运营成本', [['列车运行与车站', '− ' + M(c.ops)], c.todCost ? ['车站商业运营与维护', '− ' + M(c.todCost)] : null], 'out');
     if (!free && (c.pppOut || g.corp)) group('合同支出', [['保证金、地价、超额分成与违约金', '− ' + M(c.pppOut)]], 'out');
     if (!free) group('偿债', [['利息', '− ' + M(c.interest)], ['本金偿还', '− ' + M(c.principal)], ['逾期费用', '− ' + M(c.penalty)]], 'debt');
-    box.appendChild(h('div', { class: 'note', style: { marginTop: '6px' } }, '每日运营成本约 ' + U.fmtMoney(E.dailyOps(g.model.daily, g.compiled, g.clock.y)) + '（列车运行 + ' + g.compiled.stations.length + ' 座车站），票款与运营成本逐日结算；利息与本金在每月初拨款之后支付。'));
+    box.appendChild(h('div', { class: 'note', style: { marginTop: '6px' } }, '每日运营成本约 ' + U.fmtMoney(E.dailyOps(g.model.daily, g.compiled, g.clock.y, g)) + '（列车运行 + 车站 + 各线维护档位附加/减免），票款与运营成本逐日结算；利息与本金在每月初拨款之后支付。'));
     if (E.ledger.length) {
       const t = h('table', { class: 'tbl', style: { marginTop: '8px' } }, h('tr', null, h('th', null, '月份'), h('th', null, '财政收入'), !free ? h('th', null, '融资') : null, h('th', null, '建设'), h('th', null, '运营'), !free ? h('th', null, '偿债') : null, h('th', null, '期末')));
       for (const r of E.ledger.slice(-12).reverse()) t.appendChild(h('tr', null, h('td', null, r.y + '.' + r.m), h('td', null, U.fmtYi(incomeOf(r), 2)), !free ? h('td', null, r.bond ? U.fmtYi(r.bond, 2) : '—') : null, h('td', null, U.fmtYi(buildOf(r), 2)), h('td', null, U.fmtYi(CM.Economy.opsOf(r), 2)), !free ? h('td', null, serviceOf(r) ? U.fmtYi(serviceOf(r), 2) : '—') : null, h('td', { class: r.end < 0 ? 'bad' : '' }, free ? '—' : U.fmtYi(r.end, 1))));

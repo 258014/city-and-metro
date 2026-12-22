@@ -993,7 +993,24 @@
         h('span', { class: 'tiny muted' }, '单列定员 = 运能 ÷ 频率；间隔 = 60 ÷ 频率；智能调度的「投入」取实际开行列车数；需要 > 投入 时标「缺」。')));
       el.appendChild(this.sec('fo-diag', '运能诊断（四时段）', '投入 / 需要 / 缺口 · 单列定员 · 运能 · 满载 · 间隔', function () { return diag; }, true, 'chart'));
     } catch (e) { console.warn('运能诊断渲染失败', e); }
-    // ---- F9：实测运行图进线路页（只显示本线交路的真实列车采样；与统计页 F2 同源 TrainHistory） ----
+    // ---- 维护档位（MetroPlus 规格 9.4 借鉴：状态/风险倍率/附加费；标准档为宿主基准运营费） ----
+    try {
+      const MC = CM.MaintenanceCore;
+      if (MC) {
+        const st = MC.status(g, lid), oi = (g.econ && g.econ.opsIndex) ? g.econ.opsIndex(g.clock.y) : 1, adjNow = st.adjust * oi;
+        const costTxt = st.adjust === 0 ? '0（标准档计入基准运营费）' : ((st.adjust > 0 ? '+' : '−') + U.fmtNum(Math.abs(adjNow), 2) + ' 万元/日（' + (st.adjust > 0 ? '加收' : '减免') + '）');
+        const box = h('div', { 'data-testid': 'line-maint-block' });
+        const sel = h('select', { 'data-testid': 'line-maint-level', 'aria-label': '线路维护档位', onchange: function (e) { self.setLineMaintLevel(lid, +e.target.value); } }, MC.LEVELS.map(function (lv) { return h('option', { value: String(lv.id), selected: st.level === lv.id }, lv.name); }));
+        box.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+          h('span', { class: 'small muted' }, '维护档位'), sel,
+          h('span', { class: 'tag', 'data-testid': 'line-maint-cond' }, '状态 ' + Math.round(st.cond * 100) + '%'),
+          h('span', { class: 'tag', 'data-testid': 'line-maint-risk' }, '风险倍率 ×' + st.risk.toFixed(2)),
+          h('span', { class: 'small', 'data-testid': 'line-maint-adjust' }, '维护附加：' + costTxt)));
+        box.appendChild(h('div', { class: 'note' }, st.info.name + '：' + st.info.desc + ' 当前在配 ' + st.cars + ' 节；按日结算后明日状态约 ' + Math.round(st.next * 100) + '%（目标 ' + Math.round(MC.MT_TARGET[st.level] * 100) + '%）。附加/减免 = 在配车厢数 × ' + MC.UNIT + ' × MT_F[' + st.level + '] × 运营价格指数；风险倍率为提示口径，本批不触发事故/故障。'));
+        el.appendChild(this.sec('fo-maint', '维护档位（线路）', '节省 / 标准 / 加强 · 状态与风险倍率 · 实际调整每日运营费', function () { return box; }, true, 'wallet'));
+      }
+    } catch (eMaint) { console.warn('维护档位渲染失败', eMaint); }
+    // ---- F9：实测运行图进线路页（只显示本线交路的真实列车样本；与统计页 F2 同源 TrainHistory） ----
     try {
       if (CM.LineRunChart) el.appendChild(this.sec('fo-runmap', '实测运行图（本线）', '真实列车时间×站序 · 仅本会话采样', function () {
         const box = h('div', { 'data-testid': 'line-run-card' });
