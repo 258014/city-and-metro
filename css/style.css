@@ -576,7 +576,9 @@ table.tbl th:first-child, table.tbl td:first-child { text-align: left; }
 .kpi .delta { font-size: 11.5px; font-weight: 600; }
 .kpi .spark svg { display: block; width: 100%; height: 34px; margin-top: 2px; }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
-.chart-card { background: var(--surface-solid); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 10px; position: relative; }
+/* F12：窄屏单列时允许卡片收缩，宽表在 .tbl-wrap 内横向滚动，不把整页撑出视口。 */
+.chart-grid > * { min-width: 0; }
+.chart-card { background: var(--surface-solid); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 10px; position: relative; min-width: 0; }
 .chart-card .ch-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .chart-card .ch-title { font-weight: 700; font-size: 14px; flex: 1; }
 .chart-card .ch-sub { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }

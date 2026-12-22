@@ -819,6 +819,36 @@
   }
 
   // ---------- 客流诊断（F1）：断面满载 + OD 流向榜 + 站厅瓶颈，复用宿主 model 数据只读 ----------
+  // F12：OD 弦图（Canvas 纯像素，白底；节点弧长与弦宽按聚合流量比例，双向合并）。
+  function drawOdChord(canvas, chord) {
+    const ctx = canvas.getContext('2d'); if (!ctx) return;
+    const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2 + 4, R = Math.min(W, H) * 0.30;
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    const nodes = (chord && chord.nodes) || [], edges = (chord && chord.edges) || [], C = pal();
+    let total = 0; for (const n of nodes) total += n.total;
+    if (!(total > 0) || nodes.length < 2) return;
+    const gap = 0.055, usable = Math.PI * 2 - gap * nodes.length;
+    let ang = -Math.PI / 2; const arcs = [];
+    for (let i = 0; i < nodes.length; i++) { const span = usable * nodes[i].total / total; arcs.push({ start: ang, end: ang + span, mid: ang + span / 2, color: C[i % C.length] }); ang += span + gap; }
+    const maxV = Math.max.apply(null, edges.map(function (e) { return e.v; }).concat([1]));
+    const FONT = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+    ctx.lineCap = 'round';
+    for (const e of edges) {
+      const A = arcs[e.a], B = arcs[e.b]; if (!A || !B) continue;
+      const ax = cx + Math.cos(A.mid) * R, ay = cy + Math.sin(A.mid) * R, bx = cx + Math.cos(B.mid) * R, by = cy + Math.sin(B.mid) * R;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by);
+      ctx.globalAlpha = 0.36; ctx.strokeStyle = A.color; ctx.lineWidth = Math.max(1.6, Math.sqrt(e.v / maxV) * 14); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.lineWidth = 18;
+    for (const a of arcs) { ctx.beginPath(); ctx.arc(cx, cy, R, a.start + 0.01, Math.max(a.start + 0.011, a.end - 0.01)); ctx.strokeStyle = a.color; ctx.stroke(); }
+    for (let i = 0; i < nodes.length; i++) {
+      const a = arcs[i], ca = Math.cos(a.mid), sa = Math.sin(a.mid), lx = cx + ca * (R + 24), ly = cy + sa * (R + 24);
+      ctx.textAlign = ca > 0.25 ? 'left' : (ca < -0.25 ? 'right' : 'center'); ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#17263d'; ctx.font = '600 13px ' + FONT; ctx.fillText(String(nodes[i].name || '').slice(0, 10), lx, ly - 8);
+      ctx.fillStyle = '#5d6c82'; ctx.font = '11px ' + FONT; ctx.fillText(U.fmtPeople(Math.round(nodes[i].total)) + ' · ' + U.fmtPct(nodes[i].total / Math.max(1e-9, total * 2), 1), lx, ly + 8);
+    }
+  }
+
   function pageTrafficDiag(g, el) {
     const net = g.model && g.model.net, C = net && net.C, m = g.model;
     if (!C || !C.routes || !C.routes.length) {
@@ -881,7 +911,7 @@
     }
     el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, '区间断面满载 · ' + lineName + ' · ' + ['早高峰', '平峰', '晚高峰', '夜间'][tdPer] + ' · ' + dirName(tdDir)), h('div', { class: 'tbl-wrap' }, segTbl), h('div', { class: 'note' }, '断面客流 = 宿主 model.live.per[时段].load[边]（人/时）；频率 = 该方向发车频率；满载率 = 断面客流 ÷ 运能。' + (f > 0 ? '' : ' 当前方向停运（f=0）。')))));
     // --- OD flows (zone -> nearest station aggregation) ---
-    let odTop = [], odTotal = 0, odPairCount = 0;
+    let odTop = [], odTotal = 0, odPairCount = 0, odPurposes = [], odChord = null;
     try {
       const od = m.od;
       if (od && od.start && od.dest && od.t && m.zCx && m.zCy && C.stations.length) {
@@ -889,15 +919,36 @@
         let WALK = 4.5; try { WALK = (Number(cfg.walk && cfg.walk.maxAccessM) || 750) / (Number(cfg.CELL_M) || 100); } catch (eW) {}
         const zoneStation = new Int16Array(Z);
         for (let z = 0; z < Z; z++) { const zx = Number(m.zCx[z]) || 0, zy = Number(m.zCy[z]) || 0; let best = WALK, bi = -1; for (let sj = 0; sj < C.stations.length; sj++) { const sst = C.stations[sj]; const dx = (Number(sst.x) || 0) - zx, dy = (Number(sst.y) || 0) - zy; const dist = Math.sqrt(dx * dx + dy * dy); if (dist < best) { best = dist; bi = sj; } } zoneStation[z] = bi >= 0 ? bi : -1; }
-        const NQ = Array.isArray(od.t) ? od.t.length : 0, pairMap = {};
-        for (let oz = 0; oz < Z; oz++) { const so = zoneStation[oz]; if (so < 0) continue; const k0 = Number(od.start[oz]) || 0, k1 = Number(od.start[oz + 1]) || 0; for (let kk = k0; kk < k1; kk++) { const dz = Number(od.dest[kk]); if (!(dz >= 0 && dz < Z)) continue; const sdz = zoneStation[dz]; if (sdz < 0 || sdz === so) continue; let v = 0; for (let q = 0; q < NQ; q++) { const arr = od.t[q]; if (arr) v += Number(arr[kk]) || 0; } if (!(v > 0)) continue; const key = so + '|' + sdz; if (!pairMap[key]) { pairMap[key] = { f: so, t: sdz, v: 0 }; odPairCount++; } pairMap[key].v += v; odTotal += v; } }
-        odTop = Object.keys(pairMap).map(function (k) { return pairMap[k]; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 15).map(function (x) { return { from: (C.stations[x.f] || {}).name || '', to: (C.stations[x.t] || {}).name || '', v: Math.round(x.v), share: odTotal > 0 ? x.v / odTotal : 0 }; });
+        // F12：小区级 OD → 站间聚合/六类目的/弦图数据走 js/od-analytics.js 纯函数（Node 单测同源）。
+        const names = C.stations.map(function (s) { return s.name || ''; });
+        const oa = CM.ODAnalytics && CM.ODAnalytics.aggregateStationFlows(od.t, od.start, od.dest, zoneStation, names, 8);
+        if (oa) { odPurposes = oa.purposes; odTotal = oa.total; odPairCount = oa.pairCount; odChord = oa.chord; odTop = oa.pairs.slice(0, 15).map(function (x) { return { from: x.from, to: x.to, v: Math.round(x.v), share: x.share }; }); }
       }
-    } catch (eOd) { odTop = []; }
+    } catch (eOd) { odTop = []; odPurposes = []; odChord = null; }
     const odTbl = h('table', { class: 'tbl fo-tbl', 'data-testid': 'td-od' }, h('tr', null, ['#', '起点站', '终点站', '日出行需求(人次)', '占比'].map(function (x) { return h('th', null, x); })));
     if (!odTop.length) odTbl.appendChild(h('tr', null, h('td', { colspan: '5', class: 'tiny muted' }, '暂无 OD 数据（模型未就绪或车站附近没有小区）。')));
     odTop.forEach(function (x, i) { odTbl.appendChild(h('tr', null, h('td', null, String(i + 1)), h('td', null, x.from), h('td', null, x.to), h('td', null, U.fmtInt(x.v)), h('td', null, U.fmtPct(x.share, 1)))); });
     el.appendChild(h('div', { class: 'chart-grid' }, h('div', { class: 'chart-card' }, h('h3', null, 'OD 流向榜（前 15 · 小区→最近站聚合）'), h('div', { class: 'tbl-wrap' }, odTbl), h('div', { class: 'note' }, odTop.length ? ('共 ' + odPairCount + ' 对站间流向 · 需求合计 ' + U.fmtPeople(Math.round(odTotal)) + ' 人次/日。口径：宿主 model.od 的小区级出行（6 类目的合计）按「小区→步行范围内最近站点」聚合，是 mod/宿主展示用的聚合口径，不是精确站间 OD。') : '宿主 model.od 未提供可用小区 OD。'))));
+    // F12：六类出行目的构成 + OD 弦图（数据与上表同源）
+    const PCOL = pal(), PURP = (CM.ODAnalytics && CM.ODAnalytics.PURPOSES) || [];
+    let pSum = 0; for (const v of odPurposes) pSum += Number(v) || 0;
+    const pCard = h('div', { class: 'chart-card', 'data-testid': 'td-purpose-card' }, h('h3', null, '出行目的构成（模型 OD · 六类合计）'));
+    if (!(pSum > 0)) pCard.appendChild(h('div', { class: 'note' }, '暂无目的构成数据（模型 OD 未就绪）。'));
+    else PURP.forEach(function (p, i) {
+      const v = Number(odPurposes[i]) || 0, sh = v / pSum;
+      pCard.appendChild(h('div', { class: 'od-purp-row', 'data-purpose': p.key, style: { display: 'grid', gridTemplateColumns: '96px 1fr 116px', gap: '8px', alignItems: 'center', margin: '6px 0' } },
+        h('span', { class: 'small' }, h('span', { class: 'dot', style: { background: PCOL[i % PCOL.length], marginRight: '6px' } }), p.name),
+        h('span', { style: { height: '10px', borderRadius: '5px', background: '#eef3f8', overflow: 'hidden', display: 'block' } }, h('i', { style: { display: 'block', height: '100%', width: (sh * 100).toFixed(1) + '%', background: PCOL[i % PCOL.length], borderRadius: '5px' } })),
+        h('span', { class: 'tiny muted', style: { textAlign: 'right' }, 'data-purpose-value': '1' }, U.fmtPeople(Math.round(v)) + ' · ' + U.fmtPct(sh, 1))));
+    });
+    pCard.appendChild(h('div', { class: 'note' }, '口径：宿主 model.od 的六类目的发生量（通勤/上学/购物与生活服务/医疗/旅游休闲/枢纽接驳）合计，是模型出行需求，不是地铁实际分担客运量。'));
+    const chCard = h('div', { class: 'chart-card', 'data-testid': 'td-chord-card' }, h('h3', null, 'OD 弦图（双向合计 · 流量前 8 站）'));
+    if (odChord && odChord.nodes.length >= 2 && odChord.edges.length) {
+      const cv = h('canvas', { width: 860, height: 480, 'data-testid': 'td-chord', role: 'img', 'aria-label': 'OD 弦图：节点为流量前 8 站，弦宽为双向合计出行需求', style: { width: '100%', height: 'auto', display: 'block' } });
+      chCard.appendChild(cv); drawOdChord(cv, odChord);
+      chCard.appendChild(h('div', { class: 'note' }, '读图：外圈每段是一站，弧长按其关联流量占比；圈内每条弦连接两站，线宽为该对站双向需求合计；颜色取较小端点。仅展示流量前 8 站之间的弦，其余见左侧流向榜。'));
+    } else chCard.appendChild(h('div', { class: 'note' }, '暂无足够的站间 OD 流，无法绘制弦图。'));
+    el.appendChild(h('div', { class: 'chart-grid' }, pCard, chCard));
     // --- station hall bottlenecks ---
     const stRows = [];
     if (sd && sd.inn) for (let i = 0; i < C.stations.length; i++) {
