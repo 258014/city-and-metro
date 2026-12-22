@@ -9,7 +9,7 @@
     light: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'],
     dark: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
   };
-  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['atsLedger', 'ATS 方案台账', 'book'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
+  const TABS = [['overview', '概览', 'chart'], ['traffic', '交通', 'metro'], ['daily', '运营日报', 'calYear'], ['compare', '换乘对比', 'route'], ['trafficDiag', '客流诊断', 'people'], ['actualMap', '实测运行图', 'train'], ['achievements', '奖章熟练度', 'trophy'], ['atsLedger', 'ATS 方案台账', 'book'], ['econ', '经济', 'trend'], ['finance', '财政', 'wallet'], ['milestones', '城市纪事', 'book'], ['traits', '城市特色', 'sparkle'], ['review', '城市总评', 'star']];
   let ui = null, tab = 'overview', range = 'all', isOpen = false, charts = [], body = null, sig = '';
   let dailyRange = 30;   // 运营日报：近 N 天
   let cmpA = '', cmpB = '', cmpPer = 0;   // 换乘 A-B 对比：车站索引 / 时段
@@ -1066,7 +1066,54 @@
     el.appendChild(h('div', { class: 'chart-grid' }, box));
   }
 
-  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, atsLedger: pageAtsLedger, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
+  // ---------- 本地成就 / 奖章 / 熟练度（借鉴 MetroPlus 里程碑分档思路；阈值、单位与熟练度为宿主设计，仅 localStorage，不发奖励不改存档） ----------
+  function pageAchievements(g, el) {
+    const PC = CM.ProgressionCore;
+    if (!PC) { el.appendChild(h('div', { class: 'callout warn' }, '成就核心未加载。')); return; }
+    let storage = null; try { storage = window.localStorage; } catch (e) {}
+    const snap = PC.snapshotFromGame(g);
+    let state = PC.updateState(PC.loadState(storage), snap, Date.now());
+    PC.saveState(storage, state);
+    const ev = PC.evaluate(state.best);
+    const top = h('div', { class: 'chart-card', 'data-testid': 'ach-summary' });
+    top.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } },
+      h('span', { class: 'badge b-gold' }, CM.icon('trophy', 16)), h('b', null, '本地荣誉'), h('span', { class: 'tiny muted', 'data-testid': 'ach-total' }, '已解锁 ' + ev.totalUnlocked + ' / ' + ev.totalBadges + ' 枚奖章'),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'ach-reset', onclick: function () {
+        const doReset = function () { PC.resetState(storage); ui && ui.toast && ui.toast('已重置本地成就与熟练度', 'info'); renderBody(g, false, true); };
+        if (ui && ui.confirm) ui.confirm('重置本地成就与熟练度？', '只清除本机 localStorage 的 ' + PC.KEY + '，不影响游戏存档；当前仍达到的成就会按现有进度重新记录。', '重置', doReset, true, 'trophy'); else doReset();
+      } }, '重置本地荣誉')));
+    top.appendChild(h('div', { class: 'note', 'data-testid': 'ach-storage-note', style: { marginTop: '6px' } }, '仅在当前浏览器本地保存（key: ' + PC.KEY + '），不上传、不写游戏存档、不发资金或改变数值。指标取历史最高值；奖章分铜 / 银 / 金三档，熟练度 1 级起、每级所需经验 = 100 × (等级−1)²。'));
+    el.appendChild(h('div', { class: 'chart-grid' }, top));
+    const mg = h('div', { class: 'ach-grid', 'data-testid': 'ach-medals' });
+    ev.medals.forEach(function (m) {
+      const card = h('div', { class: 'chart-card ach-medal' + (m.highest ? ' is-on' : ''), 'data-medal': m.id, 'data-highest': String(m.highest) });
+      card.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('span', { class: 'badge ' + (m.highest >= 3 ? 'b-gold' : (m.highest ? 'b-blue' : 'b-slate')) }, CM.icon(m.icon, 16)), h('b', { class: 'grow' }, m.name), h('span', { class: 'tiny muted' }, m.display)));
+      card.appendChild(h('div', { class: 'tiny muted', style: { margin: '4px 0 6px' } }, m.desc));
+      const tiers = h('div', { class: 'ach-tiers', 'data-testid': 'ach-tiers' });
+      m.tiers.forEach(function (t) {
+        const targetTxt = m.metric === 'bestShare' ? t.target + '%' : (t.target + ' ' + m.unit);
+        tiers.appendChild(h('span', { class: 'ach-tier' + (t.on ? ' on' : ''), 'data-tier': String(t.index), 'data-on': String(t.on), title: targetTxt }, t.name + ' ' + targetTxt + (t.on ? ' ✓' : '')));
+      });
+      card.appendChild(tiers);
+      card.appendChild(h('div', { class: 'ach-bar', style: { marginTop: '7px' } }, h('i', { style: { width: (m.progress * 100).toFixed(1) + '%' } })));
+      card.appendChild(h('div', { class: 'tiny muted', style: { marginTop: '3px' } }, m.nextTarget == null ? '三档奖章已全部达成' : ('下一档：' + m.nextDisplay)));
+      mg.appendChild(card);
+    });
+    el.appendChild(mg);
+    const pg = h('div', { class: 'chart-grid', 'data-testid': 'ach-profs' });
+    ev.proficiencies.forEach(function (p) {
+      const card = h('div', { class: 'chart-card ach-prof', 'data-prof': p.id });
+      card.appendChild(h('div', { class: 'row', style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('span', { class: 'badge b-violet' }, CM.icon(p.icon, 16)), h('b', { class: 'grow' }, p.name), h('span', { class: 'tag', 'data-prof-level': String(p.level) }, 'Lv.' + p.level)));
+      card.appendChild(h('div', { class: 'tiny muted', style: { margin: '4px 0 6px' } }, p.desc));
+      card.appendChild(h('div', { class: 'ach-bar' }, h('i', { style: { width: (p.progress * 100).toFixed(1) + '%' } })));
+      card.appendChild(h('div', { class: 'tiny muted', style: { marginTop: '4px' } }, p.level >= 99 ? '已满级' : (p.xp + ' XP · 下一级 ' + p.nextAt + ' XP（熟练度只升不降）')));
+      pg.appendChild(card);
+    });
+    el.appendChild(pg);
+  }
+
+  const PAGES = { overview: pageOverview, traffic: pageTraffic, daily: pageDaily, compare: pageCompare, trafficDiag: pageTrafficDiag, actualMap: pageActualMap, achievements: pageAchievements, atsLedger: pageAtsLedger, econ: pageEcon, finance: pageFinance, milestones: pageMilestones, traits: pageTraits, review: function (g, el) { if (CM.Review) CM.Review.page(g, el); } };
   const NOTES = {
     review: '城市进入模拟阶段时自动生成一次，不影响游戏数值；评分是游戏设定。',
     milestones: '记录建设、客流与人口的关键节点和重大事件。',
@@ -1076,25 +1123,42 @@
     compare: '基于当前线网的只读出行查询（Journey.plan）：时段影响班次与候车；方案为模型估算，不代表某个真实乘客的路径，不写存档。',
     trafficDiag: '只读诊断：断面 = 宿主 model.live.per[时段].load ÷ (方向频率 × 单列定员)；OD 为「小区→步行范围内最近站」聚合口径（非精确站间 OD）；站厅瓶颈取 stDailyWk 工作日常态日 + stRatio/stBottleneck，利用率分档为展示口径。',
     actualMap: '实测运行图：来自宿主 CM.agents 真实运行列车的 1.5 秒采样（仅本页会话内存，不写存档）；横轴时间，纵轴沿所选交路的站序位置；只记录本次打开城市后的运行片段，暂停/重开/切城会中断或清空。',
+    achievements: '本地成就/奖章/熟练度：指标取本机历史最高快照（车站/线路/列车数、单日地铁客流峰值、满意度、盈利月数、地铁分担率），存 localStorage 的 ' + ((CM.ProgressionCore && CM.ProgressionCore.KEY) || 'citymetro.local.achievements.v1') + '；仅作荣誉展示，不发资金、不影响经营数值、不写游戏存档。借鉴 MetroPlus 规格里程碑分档思路，阈值/单位/熟练度为宿主重新设计。',
     atsLedger: '本机浏览器 localStorage（RailOps ATS 推演记录 key: railops.ats.history.v1，最多 60 条·最新在上）的只读台账：做一次 ATS 越行待避推演后自动留存；清空只清这个 key，不影响游戏存档；清除浏览器站点数据会丢失。',
     _: '按月记录，客流为周平均日。悬停查看数值。',
   };
 
   // ---------- 外框：窗口与标签只建一次；切换标签或刷新数据只替换内容区（不重播入场动画，图表同步绘制，不闪动） ----------
-  let win = null, tabBtns = {}, tabInd = null, pngBtn = null;
+  let win = null, tabBtns = {}, tabInd = null, pngBtn = null, surfaceGuard = null;
   function build() {
     const root = ui.statsEl;
     root.innerHTML = '';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-labelledby', 'stats-title');
     tabBtns = {};
-    const tabs = h('div', { class: 'tabs', role: 'tablist' });
+    const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': '统计分类' });
     tabInd = h('span', { class: 'tabs-ind' });
     tabs.appendChild(tabInd);
     for (const t of TABS) {
-      const b = h('button', { role: 'tab', 'data-silent': '1', onclick: function () { go(t[0]); } }, CM.icon(t[2]), h('span', null, t[1]));
+      const b = h('button', { role: 'tab', 'data-silent': '1', tabindex: '-1', onclick: function () { go(t[0]); } }, CM.icon(t[2]), h('span', null, t[1]));
       tabBtns[t[0]] = b; tabs.appendChild(b);
     }
+    // 方向键 / Home / End 在可见页签间移动并切换（Tab 进入当前页签，见 syncTabs 的 roving tabindex）。
+    tabs.addEventListener('keydown', function (e) {
+      const k = e.key;
+      if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'Home' && k !== 'End') return;
+      const keys = TABS.map(function (t) { return t[0]; }).filter(function (x) { return tabBtns[x] && tabBtns[x].style.display !== 'none'; });
+      if (!keys.length) return;
+      const cur = Math.max(0, keys.indexOf(tab));
+      const ni = k === 'Home' ? 0 : (k === 'End' ? keys.length - 1 : (k === 'ArrowLeft' ? (cur - 1 + keys.length) % keys.length : (cur + 1) % keys.length));
+      e.preventDefault(); e.stopPropagation();
+      const nk = keys[ni];
+      if (nk !== tab) go(nk);
+      if (tabBtns[nk]) tabBtns[nk].focus();
+    });
     pngBtn = h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'stats-export-png', title: '导出实测运行图 PNG（含标题、样本口径与时间）', onclick: function () { exportPng(); } }, '导出 PNG');
-    const head = h('div', { class: 'stats-head' }, h('span', { class: 'badge b-blue' }, CM.icon('chart')), h('h2', null, '城市统计'), tabs, h('div', { class: 'grow' }),
+    const head = h('div', { class: 'stats-head' }, h('span', { class: 'badge b-blue' }, CM.icon('chart')), h('h2', { id: 'stats-title' }, '城市统计'), tabs, h('div', { class: 'grow' }),
       h('button', { class: 'btn sm ghost', type: 'button', 'data-testid': 'stats-open-guide', title: '运营分析口径说明（实测/推演、断面、待避线、月账）', onclick: function () { openGuide(); } }, '口径说明'),
       pngBtn,
       h('button', { class: 'btn sm', type: 'button', 'data-testid': 'stats-export-csv', title: '导出当前页 CSV', onclick: function () { exportCsv(); } }, '导出 CSV'),
@@ -1109,8 +1173,10 @@
     const noTr = !CM.Traits || !CM.Traits.view(g).length;
     if ((tab === 'finance' && free) || (tab === 'econ' && !eco) || (tab === 'traits' && noTr)) tab = 'overview';
     for (const k in tabBtns) {
+      const on = k === tab;
       tabBtns[k].style.display = (k === 'finance' && free) || (k === 'econ' && !eco) || (k === 'traits' && noTr) ? 'none' : '';
-      tabBtns[k].classList.toggle('on', k === tab); tabBtns[k].setAttribute('aria-selected', k === tab ? 'true' : 'false');
+      tabBtns[k].classList.toggle('on', on); tabBtns[k].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabBtns[k].tabIndex = on ? 0 : -1;
     }
     const b = tabBtns[tab];
     if (!b || !b.offsetWidth) return;
@@ -1158,6 +1224,7 @@
     if (tab === 'compare') return 'cmp|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + g.netVersion + '|' + (g.model ? g.model.version : 0) + '|' + cmpA + '|' + cmpB + '|' + cmpPer + '|' + th;
     if (tab === 'trafficDiag') return 'td|' + g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model ? g.model.version : 0) + '|' + g.netVersion + '|' + tdRoute + '|' + tdPer + '|' + tdDir + '|' + (g.model.dailyStale ? 0 : 1) + '|' + th;
     if (tab === 'actualMap') return 'thm|' + g.netVersion + '|' + thRoute + '|' + (CM.TrainHistory ? CM.TrainHistory.count() : 0) + '|' + th;
+    if (tab === 'achievements') { const sp = (CM.ProgressionCore && CM.ProgressionCore.snapshotFromGame) ? CM.ProgressionCore.snapshotFromGame(g) : null; return 'ach|' + (sp ? Object.keys(sp).map(function (k) { return sp[k]; }).join(',') : '') + '|' + th; }
     if (tab === 'atsLedger') { let raw = ''; try { raw = localStorage.getItem('railops.ats.history.v1') || ''; } catch (e) {} return 'atl|' + raw.length + '|' + raw.slice(-40) + '|' + th; }
     return g.clock.y + '-' + g.clock.m + '-' + g.clock.d + '|' + (g.model.dailyStale ? 0 : 1) + '|' + g.history.length + '|' + g.econ.ledger.length + '|' + g.netVersion + '|' + th + '|' + n;
   }
@@ -1312,8 +1379,18 @@
   }
 
   const Stats = {
-    open: function (u, t) { ui = u; if (t) { tab = t; if (t === 'milestones') msAt = null; } isOpen = true; ui.statsEl.classList.remove('hidden'); build(); render(); },
-    close: function () { if (!isOpen) return; closeFind(); isOpen = false; if (ui) { ui.statsEl.classList.add('hidden'); CM.Sound && CM.Sound.play('close'); } },
+    open: function (u, t) {
+      ui = u; if (t) { tab = t; if (t === 'milestones') msAt = null; } isOpen = true;
+      ui.statsEl.classList.remove('hidden'); build(); render();
+      if (!surfaceGuard && CM.ModalSurface) surfaceGuard = CM.ModalSurface.guard(ui.statsEl);
+      if (surfaceGuard) surfaceGuard.open();
+    },
+    close: function () {
+      if (!isOpen) return;
+      closeFind(); isOpen = false;
+      if (surfaceGuard) surfaceGuard.close();
+      if (ui) { ui.statsEl.classList.add('hidden'); CM.Sound && CM.Sound.play('close'); }
+    },
     isOpen: function () { return isOpen; },
     redraw: function () { if (isOpen) render(); },
     tick: function () { const g = game(); if (!isOpen || !g) return; if (signature(g) !== sig) renderBody(g, false, true); },

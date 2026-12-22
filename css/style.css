@@ -556,6 +556,7 @@ table.tbl th:first-child, table.tbl td:first-child { text-align: left; }
 /* ---------- 统计面板 ---------- */
 #stats { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(8, 14, 26, 0.38); backdrop-filter: blur(6px); transition: opacity .3s var(--ease); }
 #stats.hidden { opacity: 0; pointer-events: none; }
+#stats:focus { outline: none; }
 .stats-win { width: min(1180px, calc(100vw - 32px)); height: min(820px, calc(100vh - 40px)); display: flex; flex-direction: column; background: var(--bg); border-radius: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); overflow: hidden; border: 1px solid var(--line); animation: cardIn .4s var(--spring); }
 .stats-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px 18px; background: var(--surface-solid); border-bottom: 1px solid var(--line); }
 .stats-head h2 { margin: 0; font-size: 18px; }
@@ -579,6 +580,16 @@ table.tbl th:first-child, table.tbl td:first-child { text-align: left; }
 /* F12：窄屏单列时允许卡片收缩，宽表在 .tbl-wrap 内横向滚动，不把整页撑出视口。 */
 .chart-grid > * { min-width: 0; }
 .chart-card { background: var(--surface-solid); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 10px; position: relative; min-width: 0; }
+/* 本地成就 / 奖章 / 熟练度（localStorage 荣誉页） */
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+.ach-medal { min-width: 0; }
+.ach-medal.is-on { border-color: var(--good); }
+.ach-tiers { display: flex; flex-wrap: wrap; gap: 5px; }
+.ach-tier { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ach-tier.on { border-color: var(--good); color: var(--good); font-weight: 600; background: rgba(31, 146, 84, .08); }
+.ach-bar { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ach-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--good); }
+.ach-prof .ach-bar > i { background: var(--blue, #2a78d6); }
 .chart-card .ch-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
 .chart-card .ch-title { font-weight: 700; font-size: 14px; flex: 1; }
 .chart-card .ch-sub { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
