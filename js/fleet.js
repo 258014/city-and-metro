@@ -993,6 +993,14 @@
         h('span', { class: 'tiny muted' }, '单列定员 = 运能 ÷ 频率；间隔 = 60 ÷ 频率；智能调度的「投入」取实际开行列车数；需要 > 投入 时标「缺」。')));
       el.appendChild(this.sec('fo-diag', '运能诊断（四时段）', '投入 / 需要 / 缺口 · 单列定员 · 运能 · 满载 · 间隔', function () { return diag; }, true, 'chart'));
     } catch (e) { console.warn('运能诊断渲染失败', e); }
+    // ---- F9：实测运行图进线路页（只显示本线交路的真实列车采样；与统计页 F2 同源 TrainHistory） ----
+    try {
+      if (CM.LineRunChart) el.appendChild(this.sec('fo-runmap', '实测运行图（本线）', '真实列车时间×站序 · 仅本会话采样', function () {
+        const box = h('div', { 'data-testid': 'line-run-card' });
+        CM.LineRunChart.mount(box, g, lid);
+        return box;
+      }, true, 'train'));
+    } catch (eRun) { console.warn('实测运行图渲染失败', eRun); }
     // 编组超过站台长度、不能上线的列车
     const off = groupTrains(g, all.filter(function (t) { return !onRoute.has(t.id); }));
     if (off.length) {
